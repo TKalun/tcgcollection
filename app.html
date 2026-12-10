@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collection — Kalun TCG Collection (Prototype v1)</title>
+  <link rel="icon" href="charmegaxeye.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="banner">
+      <strong>Prototype v1 — demo login only, not secure.</strong>
+      The old login accepted any username/password and issued a token with no
+      password check. That has not been fixed in this prototype — do not use a
+      real password here, and do not treat this as real authentication.
+      Real auth is a v2 job (see README.md).
+    </div>
+
+    <h1>Kalun TCG Collection</h1>
+    <p id="who"></p>
+
+    <div class="panel">
+      <div class="stats" id="stats"></div>
+      <p id="status">Prices are the Dec 8–9, 2026 seed. Nothing has been refreshed yet in this session.</p>
+      <div class="toolbar">
+        <button class="primary" id="updateBtn" type="button">Update Prices</button>
+        <button id="exportBtn" type="button">Export filtered view (CSV)</button>
+        <button id="resetBtn" type="button">Reset lists to seed</button>
+        <button id="logoutBtn" type="button">Log out (demo)</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="panel">
+        <h2>Lists</h2>
+        <ul class="lists" id="listMenu"></ul>
+        <div style="display:flex; gap:6px; margin-top:10px;">
+          <input id="newListName" type="text" placeholder="New list name" style="flex:1; min-width:0;" />
+          <button id="addListBtn" type="button">Add</button>
+        </div>
+        <p class="muted" style="font-size:12px; color:#cdd9ea;">
+          Each card lives in exactly one list, so list totals never double-count.
+          The four Pokemon Singles portfolios are the default lists.
+        </p>
+      </aside>
+
+      <main>
+        <div class="panel">
+          <h2>Search, filter &amp; sort</h2>
+          <div class="filters">
+            <label>Search (name / set / number)
+              <input id="q" type="text" placeholder="e.g. Gyarados, XY, 21" />
+            </label>
+            <label>Set
+              <select id="setFilter"><option value="">All sets</option></select>
+            </label>
+            <label>Rarity
+              <select id="rarityFilter"><option value="">All rarities</option></select>
+            </label>
+            <label>Min raw $
+              <input id="minRaw" type="number" min="0" step="0.01" placeholder="0" />
+            </label>
+            <label>Max raw $
+              <input id="maxRaw" type="number" min="0" step="0.01" placeholder="no max" />
+            </label>
+            <label>Worth-grading (PSA 9 net)
+              <select id="colourFilter">
+                <option value="">All</option>
+                <option value="green">Green — net &gt; $25</option>
+                <option value="amber">Amber — net $0.01–$25</option>
+                <option value="red">Red — net &le; $0</option>
+                <option value="na">No PSA 9 price</option>
+              </select>
+            </label>
+            <label>Sort by
+              <select id="sortBy">
+                <option value="name">Name (A–Z)</option>
+                <option value="raw-desc">Raw price (high → low)</option>
+                <option value="raw-asc">Raw price (low → high)</option>
+                <option value="psa9net-desc">PSA 9 net (high → low)</option>
+                <option value="psa10net-desc">PSA 10 net (high → low)</option>
+                <option value="value-desc">Total value (raw × qty)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel" id="bulkPanel">
+          <strong>Bulk move:</strong>
+          <span id="selCount">0 selected</span>
+          <select id="bulkTarget"><option value="">Move selected to…</option></select>
+          <button id="bulkMoveBtn" type="button">Move</button>
+          <button id="clearSelBtn" type="button">Clear selection</button>
+          <label style="margin-left:8px;"><input type="checkbox" id="selectAll" /> Select all shown</label>
+        </div>
+
+        <div id="tableWrap"></div>
+        <div id="detail"></div>
+      </main>
+    </div>
+
+    <footer>
+      <p>Seed: 240 Pokemon Singles cards (315 by quantity), $3,511.77 raw total, checked Dec 8–9, 2026.
+      PSA 7–9 figures are any-grader sold averages, not PSA-only; only PSA 10 is PSA-specific.
+      TAG coverage is thin (TAG 10: 27/240, TAG 9: 6/240). N/A means no recent sale was found — no price was invented.
+      Free only: no paid APIs, no Collectr PRO. Pricing update tries the free TCGCSV daily file (raw TCGplayer prices only, no graded data) and falls back to this cached seed.</p>
+      <p><a href="index.html">Log out</a> · <a href="README.md">Prototype v1 notes (README)</a></p>
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
