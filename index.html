@@ -3,45 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login - TCGdex</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 40px;
-      max-width: 400px;
-      margin: auto;
-    }
-    h1 {
-      text-align: center;
-    }
-    input {
-      padding: 10px;
-      width: 100%;
-      margin-bottom: 10px;
-      box-sizing: border-box;
-    }
-    button {
-      padding: 10px;
-      width: 100%;
-      cursor: pointer;
-    }
-    #error {
-      color: red;
-      margin-top: 10px;
-      min-height: 20px;
-      text-align: center;
-    }
-  </style>
+  <title>Login - Kalun TCG Collection (Prototype v1)</title>
+  <link rel="icon" href="charmegaxeye.ico" type="image/x-icon" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <h1>Login</h1>
-  <form id="loginForm">
-    <input type="text" id="username" placeholder="Username" required />
-    <input type="password" id="password" placeholder="Password" required />
-    <button type="submit">Login</button>
-  </form>
-  <div id="error"></div>
-
+  <div class="login-box">
+    <h1>Kalun TCG Collection</h1>
+    <p>Prototype v1 — Pokemon Singles first, more games later.</p>
+    <div class="banner">
+      <strong>Demo login — not secure.</strong>
+      Any username and password are accepted in this prototype. The Worker
+      returns a token with no password check. Do not use a real password here.
+      Real login (password hashing + signed tokens) is a v2 job.
+    </div>
+    <form id="loginForm">
+      <input type="text" id="username" placeholder="Username" required />
+      <input type="password" id="password" placeholder="Password — demo only, do not use a real one" required />
+      <button type="submit" class="primary">Log in (demo)</button>
+    </form>
+    <div id="error"></div>
+    <p style="font-size:13px;">No account yet? In this demo, any name works — it is stored only in this browser.</p>
+  </div>
   <script src="index.js"></script>
 </body>
 </html>
