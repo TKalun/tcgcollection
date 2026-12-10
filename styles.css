@@ -1,0 +1,68 @@
+/* Prototype v1 — Kalun TCG Collection. No build step, no dependencies. */
+:root {
+  --bg: #01132a;
+  --panel: rgba(0, 0, 0, 0.55);
+  --panel-solid: #0a2247;
+  --card: #ffffff;
+  --ink: #12233d;
+  --muted: #5b6b82;
+  --accent: #2f7bff;
+  --green: #1a7f37;
+  --amber: #9a6700;
+  --red: #b42318;
+  --line: #d7dee8;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  margin: 0; min-height: 100vh; color: #fff;
+  background: #01132a url("cMegaXWallpaper.png") no-repeat center top;
+  background-size: min(100%, 1024px) auto;
+}
+body::before { content: ""; position: fixed; inset: 0; background: rgba(1, 19, 42, 0.45); z-index: -1; }
+a { color: #9cc2ff; }
+h1, h2, h3 { margin: 0 0 8px; }
+button, input, select { font: inherit; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); }
+button { background: #fff; color: var(--ink); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: bold; }
+button.danger { background: #fff; color: var(--red); border-color: var(--red); }
+button:disabled { opacity: 0.55; cursor: default; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 16px; }
+.banner { background: #fff3cd; color: #5c4300; border: 1px solid #e6c87a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+.banner strong { display: block; }
+.panel { background: var(--panel); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+.panel h2 { font-size: 18px; }
+.stats { display: flex; flex-wrap: wrap; gap: 16px; font-size: 15px; }
+.stats b { font-size: 18px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; gap: 3px; }
+.filters input, .filters select { min-width: 130px; color: var(--ink); background: #fff; }
+.layout { display: grid; grid-template-columns: 240px 1fr; gap: 14px; align-items: start; }
+@media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+.lists { list-style: none; margin: 0; padding: 0; }
+.lists li { display: flex; justify-content: space-between; gap: 6px; padding: 8px; border-radius: 6px; cursor: pointer; }
+.lists li.active { background: rgba(255, 255, 255, 0.18); font-weight: bold; }
+.lists li small { color: #cdd9ea; }
+.lists li .x { color: #ffb4ab; cursor: pointer; }
+table { width: 100%; border-collapse: collapse; background: var(--card); color: var(--ink); border-radius: 8px; overflow: hidden; font-size: 14px; }
+th, td { padding: 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #eef2f8; white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: bold; color: #fff; }
+.badge.green { background: var(--green); }
+.badge.amber { background: #b7791f; }
+.badge.red { background: var(--red); }
+.badge.na { background: #6b7a8d; }
+.net-pos { color: var(--green); font-weight: bold; }
+.net-neg { color: var(--red); font-weight: bold; }
+.muted { color: var(--muted); }
+.detail { background: var(--card); color: var(--ink); border-radius: 8px; padding: 14px; margin-top: 12px; }
+.detail table { font-size: 13px; }
+.detail td, .detail th { padding: 5px 8px; }
+.login-box { max-width: 420px; margin: 60px auto; background: var(--panel); padding: 24px; border-radius: 10px; }
+.login-box input { width: 100%; margin-bottom: 10px; color: var(--ink); }
+.login-box button { width: 100%; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.toolbar select { color: var(--ink); background: #fff; }
+#status { font-size: 13px; color: #dbe7ff; }
+footer { font-size: 12px; color: #cdd9ea; padding-bottom: 24px; }
