@@ -286,13 +286,6 @@ body:not([data-page="lists"]):not([data-page="catalogue"]) .selection-bar{displa
 .search-shell{position:sticky; top:var(--sticky-search-top); z-index:15;
   background:var(--panel); border:1px solid var(--line-strong); border-radius:12px;
   padding:6px; margin-bottom:var(--sticky-stack-gap); box-shadow:0 8px 20px var(--shadow)}
-/* Explore's container carries no panel chrome: its search bar and
-   current-portfolio strip must sit at exactly the Portfolios
-   position — full content width, same left edge — not inset by a
-   panel's border + padding (Thomas, 2026-12-17). Tiles below keep
-   their own backgrounds, like Portfolios tiles. */
-.panel.add-card{background:transparent; border:0; border-radius:0;
-  padding:0; margin:0}
 .search-bar-row{display:flex; gap:9px; align-items:stretch}
 .search-field{position:relative; flex:1 1 auto; min-width:0; display:block}
 .search-field .search-icon{position:absolute; left:12px; top:50%; transform:translateY(-50%);
@@ -316,6 +309,9 @@ body:not([data-page="lists"]):not([data-page="catalogue"]) .selection-bar{displa
 .filters{display:grid; grid-template-columns:1fr 1fr; gap:12px}
 .filters label{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted)}
 .filters .row2{grid-column:1/-1; display:grid; grid-template-columns:repeat(2,1fr); gap:12px}
+/* Explore Set is a combobox (suggestions/open-set) styled to read
+   exactly like Portfolios Set select: empty shows "All sets". */
+#catalogueSet::placeholder{color:var(--ink); opacity:1}
 /* Between the selection strip and the sort bar: just Select all, then
    the portfolio totals, in one slim row that scrolls away under the
    sticky stack. The selected count / value and Move / Clear live in
@@ -1199,18 +1195,6 @@ body.drawer-open{overflow:hidden}
    tiles as the Portfolios page, at every width, reusing the .card-row /
    .card-main / .card-foot tile styles — the only difference is there
    is no select-checkbox column, so the thumbnail leads the tile. */
-/* Catalogue filters each search their own field and combine (AND):
-   the sticky bar searches the card name, and the gear extension holds
-   set, number, rarity and the market range. */
-.catalogue-controls{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
-.catalogue-controls label{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted); min-width:0}
-/* Set takes two of the three columns in the gear extension, so number,
-   rarity and the market range line up under it in two even rows. */
-.catalogue-controls .catalogue-set-wide{grid-column:span 2}
-/* No current-list dropdown here: the portfolio is picked from the Portfolios
-   drawer, same as the Portfolios page, so Clear filters sits on its own. */
-.catalogue-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:end; justify-content:flex-end; margin-top:12px}
-.catalogue-actions button{flex:0 0 auto}
 .catalogue-results{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px}
 .catalogue-results .empty{grid-column:1/-1}
 .catalogue-item{grid-template-columns:104px minmax(0,1fr)}
@@ -1787,9 +1771,6 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   .portfolio-graph{padding:12px}
   .range-toggle button{padding:7px 1px; font-size:11px}
   .history-stats{grid-template-columns:repeat(2,1fr)}
-  .catalogue-controls{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
-  .catalogue-controls .catalogue-wide{grid-column:1/-1}
-  .catalogue-actions button{flex:1 1 auto}
   /* Set gallery on phones: two sets per row, like the card tiles, with
      a shorter logo plate so more sets fit a screen. */
   .catalogue-results.set-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
