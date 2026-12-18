@@ -8,7 +8,7 @@ import {
   holdingsValueUsd, pctChange, round2, escapeLike, normalizeCondition,
   FX_FALLBACK, parseFxCache, isFxCacheFresh, computeMarketIndex,
   canonicalFinishName, defaultFinishSubType, resolveFinish,
-  isoDay, centsToUsd,
+  isoDay, centsToUsd, cardSearchSql,
 } from "./lib.js";
 import {
   fetchShowcase, toImportRows, ShowcaseError, validateClientShowcaseRows,
@@ -424,8 +424,10 @@ async function catalogueSearch(env, user, url) {
   const offset = Math.max(0, parseInt(params.get("offset") || "0", 10) || 0);
   const where = ["c.kind = 'single'"];
   const binds = [];
-  const q = (params.get("q") || "").trim();
-  if (q) { where.push("c.name LIKE ? ESCAPE '\\'"); binds.push(`%${escapeLike(q)}%`); }
+  // Multi-token, order-independent search across name/set/rarity/number/
+  // finish (lib.cardSearchSql): 'dragonite promo' = 'promo dragonite'.
+  const search = cardSearchSql(params.get("q") || "");
+  if (search.where) { where.push(search.where); binds.push(...search.binds); }
   const groupId = parseInt(params.get("groupId") || "", 10);
   if (Number.isInteger(groupId)) { where.push("c.group_id = ?"); binds.push(groupId); }
   const number = (params.get("number") || "").trim();
@@ -446,8 +448,9 @@ async function catalogueSearch(env, user, url) {
             s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd
      FROM cards c JOIN sets s ON s.group_id = c.group_id
      WHERE ${whereSql}
-     ORDER BY (s.published_on IS NULL), s.published_on DESC, c.number LIMIT ? OFFSET ?`)
-    .bind(...binds, limit, offset).all();
+     ORDER BY ${search.order || "(s.published_on IS NULL), s.published_on DESC, c.number"}
+     LIMIT ? OFFSET ?`)
+    .bind(...binds, ...search.orderBinds, limit, offset).all();
 
   // Holdings for the requested portfolio only, and only if the user owns it;
   // otherwise every card reports qty 0 / no holdings.

@@ -46,6 +46,49 @@ function esc(s) {
 }
 function num(v) { const n = Number(v); return Number.isFinite(n) ? n : null; }
 
+/* Multi-token search mirror of src/lib.js cardSearchSql: every token must
+   match somewhere in fields, order-independent ('dragonite promo' =
+   'promo dragonite'). Quoted text is a phrase; v/ex/gx match whole-word. */
+const SEARCH_ALIASES = { promos: ['promo'], holo: ['holofoil'], holographic: ['holofoil'],
+  foil: ['holofoil'], rh: ['reverse', 'holofoil'], first: ['1st'],
+  sv: ['scarlet', 'violet'], swsh: ['sword', 'shield'], sm: ['sun', 'moon'] };
+const SEARCH_WORD_TOKENS = new Set(['v', 'ex', 'gx', 'vmax', 'vstar', 'vunion']);
+function parseSearchTokens(q) {
+  const raw = String(q ?? '').trim().toLowerCase();
+  if (!raw) return [];
+  const tokens = [], re = /"([^"]+)"|'([^']+)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(raw)) && tokens.length < 8) {
+    const phrase = m[1] ?? m[2];
+    if (phrase != null) {
+      const p = phrase.trim().replace(/\s+/g, ' ');
+      if (p) tokens.push({ text: p, phrase: true });
+      continue;
+    }
+    for (const piece of m[3].split(/[^a-z0-9]+/).filter(Boolean)) {
+      if (tokens.length >= 8) break;
+      for (const a of (SEARCH_ALIASES[piece] || [piece])) {
+        if (tokens.length < 8) tokens.push({ text: a, phrase: false });
+      }
+    }
+  }
+  return tokens;
+}
+function searchTokensMatch(q, fields) {
+  const tokens = parseSearchTokens(q);
+  if (!tokens.length) return true;
+  const hay = fields.filter(Boolean).join(' ').toLowerCase();
+  const padded = ` ${hay} `;
+  return tokens.every((t) => (!t.phrase && SEARCH_WORD_TOKENS.has(t.text))
+    ? padded.includes(` ${t.text} `) || padded.includes(` ${t.text}-`)
+      || (t.text === 'vunion' && hay.includes('v-union'))
+    : hay.includes(t.text));
+}
+function cardSearchFields(c) {
+  return [c.name, c.set_name, c.number, c.rarity, c.variant,
+    ...(c.finishes || []).map((f) => f.sub_type || f.finish)];
+}
+
 /* ---------- money ---------- */
 function convert(usd) { return state.currency === 'CAD' ? usd * state.fx.rate : usd; }
 function moneyText(usd) {
@@ -335,11 +378,11 @@ function inputUsd(id) {
   return state.currency === 'CAD' ? v / state.fx.rate : v;
 }
 function filteredCards() {
-  const q = $('q').value.trim().toLowerCase();
+  const q = $('q').value.trim();
   const set = $('setFilter').value, rarity = $('rarityFilter').value;
   const min = inputUsd('minRaw'), max = inputUsd('maxRaw');
   let out = state.cards.filter((c) => {
-    if (q && !`${c.name} ${c.set_name || ''} ${c.number || ''}`.toLowerCase().includes(q)) return false;
+    if (q && !searchTokensMatch(q, cardSearchFields(c))) return false;
     if (set && c.set_name !== set) return false;
     if (rarity && c.rarity !== rarity) return false;
     const m = num(c.market_usd);
@@ -553,7 +596,7 @@ async function loadCatalogue(reset) {
     let groupId = state.catalogue.groupId;
     const setText = $('catalogueSet').value.trim().toLowerCase();
     if (!groupId && setText) {
-      const matches = state.catalogue.sets.filter((s) => s.name.toLowerCase().includes(setText));
+      const matches = state.catalogue.sets.filter((s) => searchTokensMatch(setText, [s.name]));
       if (matches.length === 1) groupId = matches[0].group_id;
     }
     const params = new URLSearchParams();
@@ -570,7 +613,7 @@ async function loadCatalogue(reset) {
     params.set('offset', state.catalogue.offset);
     const data = await apiGet(`/api/catalogue/search?${params}`);
     let cards = data.cards || [];
-    if (!groupId && setText) cards = cards.filter((c) => (c.set_name || '').toLowerCase().includes(setText));
+    if (!groupId && setText) cards = cards.filter((c) => searchTokensMatch(setText, [c.set_name]));
     state.catalogue.cards = reset ? cards : [...state.catalogue.cards, ...cards];
     state.catalogue.total = data.total != null ? data.total : state.catalogue.cards.length;
     state.catalogue.mode = state.catalogue.groupId ? 'set' : 'search';
@@ -651,7 +694,7 @@ function backToSets() {
 function renderSetSuggestions() {
   const box = $('catalogueSetSuggestions');
   const text = $('catalogueSet').value.trim().toLowerCase();
-  const matches = state.catalogue.sets.filter((s) => !text || s.name.toLowerCase().includes(text)).slice(0, 12);
+  const matches = state.catalogue.sets.filter((s) => searchTokensMatch(text, [s.name])).slice(0, 12);
   if (!matches.length) {
     box.innerHTML = '<div class="set-suggestion-empty">No sets match</div>';
   } else {
@@ -1105,7 +1148,7 @@ function insightStatHtml(d) {
 }
 function renderScopePicker() {
   const q = $('scopePickerSearch').value.trim().toLowerCase();
-  const rows = state.portfolios.filter((p) => !q || p.name.toLowerCase().includes(q));
+  const rows = state.portfolios.filter((p) => searchTokensMatch(q, [p.name]));
   $('scopePickerCount').textContent = `${state.insightIds.size} of ${state.portfolios.length} selected`;
   $('scopePickerList').innerHTML = rows.length ? rows.map((p) => `
     <button type="button" class="scope-picker-row-btn" data-action="toggle-insight-portfolio" data-id="${p.id}"
@@ -1401,7 +1444,7 @@ function renderScanSheet(entry) {
     Scanner matches are suggestions: tap Use this to confirm. Nothing is added until you confirm every scan.</p>
     <div id="scanCandidates">${candidateHtml}</div>
     <div class="scan-search-row">
-      <input id="scanSearchInput" type="search" placeholder="Card name, e.g. Pikachu" autocomplete="off"
+      <input id="scanSearchInput" type="search" placeholder="Name, set, number — e.g. Dragonite promo" autocomplete="off"
         value="${entry.card ? esc(entry.card.name) : ''}" aria-label="Search catalogue by card name">
       <button type="button" class="primary" data-action="scan-search">Search</button>
     </div>
