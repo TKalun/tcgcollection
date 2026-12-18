@@ -29,6 +29,7 @@ const state = {
   scanIndex: { status: 'unknown', index: null, manifest: null, error: null },
   scanIndexPromise: null, // single-flight auto-download; null when idle
   detail: null,         // {data, portfolioId}
+  detailSeq: 0,         // invalidates stale detail fetches on close/reopen
   qtySheet: null,       // {portfolioId, productId, card, source}
   graphRange: {},       // key -> days
   editOrder: false,
@@ -184,10 +185,14 @@ function finishChip(card) {
 function setSymbol(url) {
   return url ? `<span class="set-symbol" aria-hidden="true"><img src="${esc(url)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : '';
 }
-function thumbImg(card, cls) {
+function thumbImg(card, cls, eager) {
   const alt = esc(card.name || 'Card');
   if (!card.image_url) return `<span class="${cls || 'thumb-img'} img-failed" role="img" aria-label="${alt}">${alt}</span>`;
-  return `<img class="${cls || 'thumb-img'}" src="${esc(card.image_url)}" alt="${alt}" loading="lazy" onerror="this.classList.add('img-failed');this.alt='${alt.replace(/'/g, '')}';this.removeAttribute('src')">`;
+  // Detail image: eager + async decode so it paints with the sheet
+  // instead of popping in after the slide (same URL as the tile, so
+  // it is normally already cached).
+  const load = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  return `<img class="${cls || 'thumb-img'}" src="${esc(card.image_url)}" alt="${alt}" ${load} decoding="async" onerror="this.classList.add('img-failed');this.alt='${alt.replace(/'/g, '')}';this.removeAttribute('src')">`;
 }
 function currentPortfolio() { return state.portfolios.find((p) => p.id === state.currentId) || null; }
 
@@ -799,19 +804,78 @@ function gradeRank(grade) {
   const n = parseFloat(grade);
   return Number.isFinite(n) ? n : 0;
 }
+function detailSkeletonHtml(known) {
+  // Shown the instant a card is tapped, built from tile data we already
+  // have, so the slide-in animation starts immediately instead of
+  // waiting on /api/cards. Mirrors the real layout (set, title, Market
+  // chip, image) so filling in the fetched data does not jump.
+  const head = known ? `
+    <div class="detail-set">${setSymbol(known.symbol_url)}<span>${esc(known.set_name || '')}</span></div>
+    <h2 id="detailTitle">${esc(known.name)}</h2>
+    <div class="detail-meta"><span class="meta-chip raw-chip">Market <b>${money(known.market_usd)}</b></span></div>
+    <div class="detail-img-wrap">${thumbImg(known, 'detail-img', true)}</div>`
+    : `
+    <h2 id="detailTitle">Loading…</h2>
+    <div class="detail-img-wrap"><div class="detail-img detail-skeleton-img" aria-hidden="true"></div></div>`;
+  return `
+    <button type="button" class="close-detail" data-action="close-detail" aria-label="Close details">×</button>
+    ${head}
+    <div class="detail-heavy-placeholder" aria-busy="true"><span>Loading price history and graded prices…</span></div>`;
+}
 async function openDetail(productId, context) {
   const withPortfolio = context === 'lists' || context === 'catalogue';
+  const seq = ++state.detailSeq;
+  const openedAt = performance.now();
+  const known = findCard(context, productId)
+    || (state.insightData?.topHoldings || []).find((c) => c.product_id === productId)
+    || null;
+  // Open first, fetch second: previously the sheet only appeared after
+  // the fetch + full render, so desktop had no animation at all and
+  // mobile animated a fully-painted sheet (dropped frames).
+  const el = $('detail');
+  el.className = `detail open${withPortfolio ? '' : ' detail-from-statistics'}`;
+  el.innerHTML = detailSkeletonHtml(known);
+  el.hidden = false;
+  $('detailBackdrop').classList.add('open');
+  el.scrollTop = 0;
   try {
     const data = await apiGet(`/api/cards/${productId}`);
+    if (seq !== state.detailSeq) return; // closed or another card tapped
     state.detail = { data, portfolioId: withPortfolio ? state.currentId : null, context };
-    renderDetailBody();
-    $('detail').hidden = false;
-    $('detail').classList.add('open');
-    $('detailBackdrop').classList.add('open');
-    $('detail').scrollTop = 0;
-  } catch (e) { setStatus(e.message); $('catalogueStatus').textContent = e.message; }
+    // If the fetch beat the slide-in, hold the fill until it finishes
+    // so DOM/paint work never competes with the animation.
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wait = reduced ? 0 : Math.max(0, 340 - (performance.now() - openedAt));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    if (seq !== state.detailSeq) return;
+    renderDetailBody({ deferHeavy: true });
+    scheduleDetailHeavy(seq);
+  } catch (e) {
+    if (seq !== state.detailSeq) return;
+    closeDetail();
+    setStatus(e.message); $('catalogueStatus').textContent = e.message;
+  }
+}
+function detailHeavyHtml() {
+  const { data } = state.detail;
+  return `<section class="history"><div class="history-head"><h3>Price history</h3></div>
+      ${graphBlock('detail-' + data.card.product_id, data.history || [], 'market_usd',
+        'Daily price history starts at go-live — this graph fills in as prices land.')}</section>
+    ${gradedSection(data)}`;
+}
+function scheduleDetailHeavy(seq) {
+  // Graph SVG + graded grid are below the fold; paint them after the
+  // slide-in settles instead of in the opening frame.
+  const fill = () => {
+    if (seq !== state.detailSeq || !state.detail) return;
+    const slot = document.getElementById('detailHeavy');
+    if (slot && slot.dataset.pending) { slot.innerHTML = detailHeavyHtml(); delete slot.dataset.pending; }
+  };
+  if (window.requestIdleCallback) requestIdleCallback(fill, { timeout: 600 });
+  else setTimeout(fill, 60);
 }
 function closeDetail() {
+  state.detailSeq++; // any in-flight openDetail fetch is now stale
   state.detail = null;
   $('detail').classList.remove('open');
   $('detail').hidden = true;
@@ -853,7 +917,7 @@ function gradedSection(data) {
     ${asOf.length ? `Snapshot as of ${esc(asOf.join(', '))}.` : ''}</p>
     ${notes.length ? `<p class="detail-source-notes">${notes.map(esc).join('<br>')}</p>` : ''}`;
 }
-function renderDetailBody() {
+function renderDetailBody(opts = {}) {
   if (!state.detail) return;
   const { data, portfolioId } = state.detail;
   const card = data.card;
@@ -890,11 +954,10 @@ function renderDetailBody() {
     <div class="detail-set">${setSymbol(card.symbol_url)}<span>${esc(card.set_name || '')}</span></div>
     <h2 id="detailTitle">${esc(card.name)}</h2>
     <div class="detail-meta"><span class="meta-chip raw-chip">Market <b>${money(card.market_usd)}</b></span>${meta}${finishChips}</div>
-    <div class="detail-img-wrap">${thumbImg(card, 'detail-img')}</div>
-    <section class="history"><div class="history-head"><h3>Price history</h3></div>
-      ${graphBlock('detail-' + card.product_id, data.history || [], 'market_usd',
-        'Daily price history starts at go-live — this graph fills in as prices land.')}</section>
-    ${gradedSection(data)}`;
+    <div class="detail-img-wrap">${thumbImg(card, 'detail-img', true)}</div>
+    ${opts.deferHeavy
+      ? '<div id="detailHeavy" data-pending="1"><div class="detail-heavy-placeholder" aria-busy="true"><span>Loading price history and graded prices…</span></div></div>'
+      : `<div id="detailHeavy">${detailHeavyHtml()}</div>`}`;
 }
 
 /* ---------- Insight ---------- */

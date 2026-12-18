@@ -679,11 +679,19 @@ body.drawer-open{overflow:hidden}
 .more-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; color:var(--muted)}
 .pricing-note a{color:var(--gold-text)}
 .detail-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:20; display:none}
-.detail-backdrop.open{display:block}
+.detail-backdrop.open{display:block; animation:backdrop-in .25s ease-out}
 .detail{position:fixed; z-index:21; right:0; top:0; bottom:0; width:min(600px,100%); overflow:auto; color:var(--ink);
   background:linear-gradient(180deg,var(--panel2),var(--bg2) 460px);
-  padding:22px 22px max(28px,env(safe-area-inset-bottom,0px)); box-shadow:-18px 0 50px var(--shadow); display:none}
-.detail.open{display:block}
+  padding:22px 22px max(28px,env(safe-area-inset-bottom,0px)); box-shadow:-18px 0 50px var(--shadow); display:none;
+  overscroll-behavior:contain; will-change:transform}
+/* Desktop slides in from the right (transform only, compositor-driven);
+   phones override with sheet-up in the max-width:640px block below.
+   Previously desktop had no open animation at all. */
+.detail.open{display:block; animation:sheet-in-right .3s cubic-bezier(.32,.72,.24,1)}
+.detail-heavy-placeholder{min-height:420px; margin:18px 0 4px; padding:14px; border:1px solid var(--line);
+  border-radius:14px; background:var(--panel); color:var(--muted); font-size:14px}
+.detail-heavy-placeholder span{animation:detail-pulse 1.2s ease-in-out infinite}
+.detail-skeleton-img{background:var(--panel); border:1px solid var(--line-strong); margin:0 auto}
 .detail-set{color:var(--gold-text); font-weight:700; letter-spacing:.06em; text-transform:uppercase; font-size:12px; margin:2px 52px 5px 0}
 .detail h2{font-size:28px; line-height:1.15; margin:0 44px 12px 0}
 .detail-meta{display:flex; flex-wrap:wrap; gap:7px; margin:0 0 16px}
@@ -1917,6 +1925,8 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
 }
 @keyframes sheet-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
 @keyframes sheet-in-right{from{transform:translateX(105%)}to{transform:translateX(0)}}
+@keyframes backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes detail-pulse{0%,100%{opacity:.45}50%{opacity:1}}
 /* The pinned bottom page nav and the other floating controls are
    screen-only; printing gets the page content alone. */
 @media print{
