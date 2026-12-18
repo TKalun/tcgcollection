@@ -286,7 +286,13 @@ body:not([data-page="lists"]):not([data-page="catalogue"]) .selection-bar{displa
 .search-shell{position:sticky; top:var(--sticky-search-top); z-index:15;
   background:var(--panel); border:1px solid var(--line-strong); border-radius:12px;
   padding:6px; margin-bottom:var(--sticky-stack-gap); box-shadow:0 8px 20px var(--shadow)}
-.search-shell--catalogue{margin:0}
+/* Explore's container carries no panel chrome: its search bar and
+   current-portfolio strip must sit at exactly the Portfolios
+   position — full content width, same left edge — not inset by a
+   panel's border + padding (Thomas, 2026-12-17). Tiles below keep
+   their own backgrounds, like Portfolios tiles. */
+.panel.add-card{background:transparent; border:0; border-radius:0;
+  padding:0; margin:0}
 .search-bar-row{display:flex; gap:9px; align-items:stretch}
 .search-field{position:relative; flex:1 1 auto; min-width:0; display:block}
 .search-field .search-icon{position:absolute; left:12px; top:50%; transform:translateY(-50%);
@@ -340,10 +346,6 @@ input[type="checkbox"]{width:22px; height:22px; min-height:22px; accent-color:va
   background:var(--panel2); border:1px solid var(--accent-border); border-radius:10px;
   box-shadow:0 8px 20px var(--shadow)}
 .selection-bar[hidden]{display:none}
-/* Catalogue's search bar sits inside its panel with no margin under
-   it, so the strip brings its own gap above; the results below keep
-   their usual spacing. */
-body[data-page="catalogue"] .selection-bar{margin:var(--sticky-stack-gap) 0 0}
 /* The current portfolio on its one line, in the same white / black as
    portfolio names elsewhere, so it is not mistaken for the Move
    target, with the portfolio's total in a small jade pill
