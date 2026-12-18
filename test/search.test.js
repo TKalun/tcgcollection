@@ -97,3 +97,13 @@ test("client mirror matches server semantics", () => {
   assert.equal(searchTokensMatch("vaporeon v", ["Vaporeon", "Base Set"]), false);
   assert.equal(searchTokensMatch("", fields), true);
 });
+
+test("no separate card-number filter field (multi-token search covers number)", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["public/index.html", "public/app.js", "src/worker.js"]) {
+    assert.ok(!readFileSync(new URL(`../${f}`, import.meta.url), "utf8").includes("catalogueNumber"), f);
+  }
+  // Number still searchable as a token.
+  const db = fixtureDb();
+  assert.deepEqual(search(db, "dragonite xy96"), [11]);
+});

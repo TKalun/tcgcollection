@@ -923,3 +923,11 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   (searchTokensMatch) for Portfolios tiles, Explore set text/suggestions,
   Insight picker; Scan manual search uses the server path. Real catalogue:
   75 Dragonite singles, 22 Dragonite promos. Tests: test/search.test.js.
+
+### Card-number filter removed (2026-12-17 late MST)
+- Thomas: card number search bar no longer needed now multi-token search
+  covers number. Removed Explore gear "Card number" field, its wiring,
+  badge counting, clear-filters entry, and backend `number` param.
+  Portfolios gear never had one. No saved filter state existed (only
+  theme/currency in localStorage). Number remains a search token
+  ('dragonite xy96'). Tests 103/103.

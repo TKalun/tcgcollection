@@ -5,7 +5,7 @@
 // plus ALLOWED_EMAILS bootstrap; a valid Google login alone grants nothing.
 import {
   planAdjust, isAllowlisted, matchImportRow, parseCsv, normalizeImportRow, CONDITIONS,
-  holdingsValueUsd, pctChange, round2, escapeLike, normalizeCondition,
+  holdingsValueUsd, pctChange, round2, normalizeCondition,
   FX_FALLBACK, parseFxCache, isFxCacheFresh, computeMarketIndex,
   canonicalFinishName, defaultFinishSubType, resolveFinish,
   isoDay, centsToUsd, cardSearchSql,
@@ -430,8 +430,6 @@ async function catalogueSearch(env, user, url) {
   if (search.where) { where.push(search.where); binds.push(...search.binds); }
   const groupId = parseInt(params.get("groupId") || "", 10);
   if (Number.isInteger(groupId)) { where.push("c.group_id = ?"); binds.push(groupId); }
-  const number = (params.get("number") || "").trim();
-  if (number) { where.push("c.number LIKE ? ESCAPE '\\'"); binds.push(`%${escapeLike(number)}%`); }
   const rarity = (params.get("rarity") || "").trim();
   if (rarity) { where.push("c.rarity = ?"); binds.push(rarity); }
   const min = parseFloat(params.get("min") || "");
