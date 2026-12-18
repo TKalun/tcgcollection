@@ -1,0 +1,144 @@
+# Kalun TCG daily price sync (Thomas approved 2026-12-17).
+#
+# Why GitHub Actions, not a Cron Worker: Workers Free allows 10 ms CPU per
+# invocation; fetching + parsing TCGCSV's 222 group files and diffing ~46k
+# price rows needs far more. The cron Worker (wrangler.cron.toml) only
+# snapshots portfolio values and flags a stale sync.
+#
+# Schedule: 23:30 UTC daily — after TCGCSV's ~20:00 UTC update, and after
+# the D1 free write quota resets at midnight UTC the *previous* boundary,
+# so the day's writes (~31k history rows + changed prices only, well
+# under the 100k/day free limit) land in one quota window with headroom.
+# 23:30 UTC = 16:30 BC time (permanent Pacific UTC-7).
+#
+# Required repository secrets (Settings -> Secrets and variables ->
+# Actions; values never in chat or in this repo):
+#   CLOUDFLARE_API_TOKEN  scoped token: Account / D1 / Edit only
+#   CLOUDFLARE_ACCOUNT_ID Thomas's Cloudflare account id
+#
+# Idempotent: price/history upserts carry WHERE write-guards, so a
+# same-day rerun writes ~nothing. Fails loudly: any step error fails the
+# run and GitHub emails the repo owner; the site's "Prices updated" line
+# and the cron Worker's sync_stale flag surface staleness in-app.
+name: Daily price sync
+
+on:
+  schedule:
+    - cron: "30 23 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Sync date YYYY-MM-DD (default: today UTC)"
+        required: false
+        type: string
+      dry_run:
+        description: "Fetch + emit SQL only, do not apply to D1"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Compute dates
+        id: dates
+        run: |
+          DATE="${{ inputs.date }}"
+          [ -z "$DATE" ] && DATE="$(date -u +%F)"
+          PREV="$(date -u -d "$DATE -1 day" +%F)"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+          echo "prev=$PREV" >> "$GITHUB_OUTPUT"
+          echo "Syncing $DATE (changed-only vs $PREV)"
+
+      # Previous day's raw cache drives the changed-only diff. Restoring
+      # the most recent cache is enough: ingest falls back to emitting
+      # all price rows (write-guards still prevent rewrites) if the
+      # exact previous day is missing, e.g. first run or cache eviction.
+      - name: Restore TCGCSV cache
+        uses: actions/cache/restore@v4
+        with:
+          path: data
+          key: tcgcsv-cache-${{ steps.dates.outputs.prev }}
+          restore-keys: |
+            tcgcsv-cache-
+
+      # Brand-new TCGCSV products are not in the catalogue yet; their
+      # price/history rows would FK-fail the whole apply (product 739092,
+      # 2026-12-16). Fetch known product ids so ingest holds those rows
+      # and reports the count — a full catalogue run picks them up.
+      - name: Fetch known catalogue product ids
+        if: ${{ !inputs.dry_run }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN secret is not set"; exit 1; }
+          npx --yes wrangler@4 d1 execute kalun-tcg --remote --json --command \
+            "SELECT product_id FROM cards" > /tmp/known-ids.json
+          node -e 'const r=require("/tmp/known-ids.json"); const rows=r[0].results; require("fs").writeFileSync("/tmp/known-ids.txt", rows.map(x=>x.product_id).join("\n")); console.log(rows.length+" known products")'
+
+      - name: Fetch TCGCSV once + emit changed-only SQL
+        run: |
+          KNOWN=""
+          [ -f /tmp/known-ids.txt ] && KNOWN="--known-ids=/tmp/known-ids.txt"
+          node scripts/ingest.mjs \
+            --date=${{ steps.dates.outputs.date }} \
+            --changed-only --prev-date=${{ steps.dates.outputs.prev }} $KNOWN
+
+      - name: Save TCGCSV cache for tomorrow's diff
+        if: ${{ !inputs.dry_run }}
+        uses: actions/cache/save@v4
+        with:
+          path: data
+          key: tcgcsv-cache-${{ steps.dates.outputs.date }}
+
+      - name: Summarise emitted writes
+        run: |
+          node -e '
+            const r = require("./data/report-${{ steps.dates.outputs.date }}.json");
+            const lines = [
+              `## Daily sync ${{ steps.dates.outputs.date }}`,
+              `- Price rows changed: ${r.priceRows - (r.priceRowsUnchangedSkipped || 0)} of ${r.priceRows} (unchanged skipped: ${r.priceRowsUnchangedSkipped || 0})`,
+              `- History rows: ${r.historyRows || 0} (one per priced card, default finish)`,
+              `- Held new products (need full catalogue run): ${r.heldNewProducts || 0}`,
+              `- Previous-day cache missing (full emit, write-guarded): ${Boolean(r.prevCacheMissing)}`,
+              `- SQL chunks: ${r.sqlChunks.length}, total rows emitted: ${r.sqlRows}`,
+              `- Estimated D1 writes: ~${(r.historyRows || 0) + r.priceRows - (r.priceRowsUnchangedSkipped || 0)} of 100,000/day free limit`,
+            ];
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            console.log(lines.join("\n"));
+          '
+
+      - name: Apply to D1 kalun-tcg
+        if: ${{ !inputs.dry_run }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN secret is not set"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::CLOUDFLARE_ACCOUNT_ID secret is not set"; exit 1; }
+          for f in data/sql/*.sql; do
+            echo "Applying $f"
+            npx --yes wrangler@4 d1 execute kalun-tcg --remote --file="$f"
+          done
+
+      - name: Verify sync landed
+        if: ${{ !inputs.dry_run }}
+        run: |
+          npx --yes wrangler@4 d1 execute kalun-tcg --remote --json --command \
+            "SELECT (SELECT value FROM sync_state WHERE key='prices_updated_on') AS prices_on, (SELECT value FROM sync_state WHERE key='history_latest_on') AS history_on, (SELECT COUNT(*) FROM price_history) AS history_rows" \
+            | tee /tmp/verify.json
+          grep -q "${{ steps.dates.outputs.date }}" /tmp/verify.json || {
+            echo "::error::prices_updated_on does not show ${{ steps.dates.outputs.date }} after apply"; exit 1; }
