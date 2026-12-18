@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-17g">
+<link rel="stylesheet" href="styles.css?v=2026-12-17h">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -171,10 +171,10 @@
   </div>
 
   <div class="page" id="cataloguePage" hidden>
-    <section class="panel add-card" id="addCardPanel" aria-label="Add a card from Explore">
-      <div class="search-shell" id="catalogueSearchShell">
+    <section class="search-shell" id="catalogueSearchShell" aria-labelledby="catalogueFilterHeading">
+        <h2 id="catalogueFilterHeading" class="sr-only">Search &amp; filter</h2>
         <div class="search-bar-row">
-          <label class="search-field"><span class="sr-only">Card name</span>
+          <label class="search-field"><span class="sr-only">Search (name / set / number)</span>
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
             <input id="catalogueName" type="search" placeholder="Search — e.g. Dragonite promo" autocomplete="off">
           </label>
@@ -184,10 +184,10 @@
           </button>
         </div>
         <div class="filter-extension" id="catalogueFilterExtension" hidden>
-          <div class="catalogue-controls">
-            <label class="catalogue-wide catalogue-set-wide">Set
+          <div class="filters">
+            <label>Set
               <span class="set-field">
-                <input id="catalogueSet" type="search" placeholder="e.g. XY or Roaring Skies" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="catalogueSetSuggestions" aria-autocomplete="list">
+                <input id="catalogueSet" type="search" placeholder="All sets" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="catalogueSetSuggestions" aria-autocomplete="list">
                 <span class="set-symbol set-symbol-slot" id="catalogueSetSymbol" aria-hidden="true"></span>
                 <span class="set-suggestions" id="catalogueSetSuggestions" role="listbox" aria-label="Set suggestions" hidden></span>
               </span>
@@ -195,18 +195,17 @@
             <label>Rarity
               <select id="catalogueRarity"><option value="">All rarities</option></select>
             </label>
-            <label><span id="catalogueMinRawLabel">Min market (USD)</span>
-              <input id="catalogueMinRaw" type="number" min="0" step="0.01" placeholder="0">
-            </label>
-            <label><span id="catalogueMaxRawLabel">Max market (USD)</span>
-              <input id="catalogueMaxRaw" type="number" min="0" step="0.01" placeholder="No max">
-            </label>
-          </div>
-          <div class="catalogue-actions">
-            <button id="catalogueClearFilters" type="button">Clear filters</button>
+            <div class="row2">
+              <label><span id="catalogueMinRawLabel">Min market (USD)</span>
+                <input id="catalogueMinRaw" type="number" min="0" step="0.01" placeholder="0">
+              </label>
+              <label><span id="catalogueMaxRawLabel">Max market (USD)</span>
+                <input id="catalogueMaxRaw" type="number" min="0" step="0.01" placeholder="No max">
+              </label>
+            </div>
           </div>
         </div>
-      </div>
+    </section>
       <span hidden id="catalogueSelectionSlot"></span>
       <div class="catalogue-set-back-bar" id="catalogueSetBackBar" hidden>
         <button type="button" class="catalogue-set-back" id="catalogueSetBack">← All sets</button>
@@ -216,7 +215,6 @@
       <p class="catalogue-count" id="catalogueCount"></p>
       <div class="more-row" id="catalogueMoreRow"></div>
       <p class="catalogue-status" id="catalogueStatus" role="status"></p>
-    </section>
   </div>
 
   <div class="page" id="scanPage" hidden>
@@ -474,8 +472,8 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-17g"></script>
-<script src="scan-match.js?v=2026-12-17g"></script>
-<script src="app.js?v=2026-12-17g"></script>
+<script src="showcase-slice.js?v=2026-12-17h"></script>
+<script src="scan-match.js?v=2026-12-17h"></script>
+<script src="app.js?v=2026-12-17h"></script>
 </body>
 </html>

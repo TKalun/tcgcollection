@@ -2505,12 +2505,6 @@ function bindEvents() {
   $('catalogueSet').addEventListener('focus', async () => { await loadSets().catch(() => {}); renderSetSuggestions(); });
   $('catalogueSet').addEventListener('blur', () => setTimeout(hideSetSuggestions, 150));
   $('catalogueFilterToggle').addEventListener('click', () => toggleGear('catalogue'));
-  $('catalogueClearFilters').addEventListener('click', () => {
-    for (const id of ['catalogueName', 'catalogueSet', 'catalogueMinRaw', 'catalogueMaxRaw']) $(id).value = '';
-    $('catalogueRarity').value = '';
-    state.catalogue.groupId = null; state.catalogue.setInfo = null;
-    loadCatalogue(true);
-  });
   $('catalogueSetBack').addEventListener('click', backToSets);
 
   // Scan
