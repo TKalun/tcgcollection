@@ -931,3 +931,15 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Portfolios gear never had one. No saved filter state existed (only
   theme/currency in localStorage). Number remains a search token
   ('dragonite xy96'). Tests 103/103.
+
+### Search bar alignment (2026-12-17 late MST)
+- Thomas: search bar positions don't look the same in Portfolios and
+  Explore. Cause: Explore's shell sat inside .panel.add-card (1px
+  border + 16px padding), insetting it ~17px per side vs Portfolios'
+  full-content-width bar, plus margin overrides on the catalogue
+  shell (margin:0) and strip. Fix: unify to the Portfolios spec —
+  .panel.add-card chrome removed (transparent, no border/padding/
+  margin), search-shell--catalogue class + strip override deleted.
+  Same sticky top, width, left edge, gear, strip on both pages,
+  desktop + mobile. Cache-bust ?v=2026-12-17g.
+  test/search-bar-align.test.js.
