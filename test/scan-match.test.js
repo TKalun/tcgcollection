@@ -270,8 +270,8 @@ test("ensureIndex: failure rejects so caller keeps manual search", async () => {
   await assert.rejects(() => SM.ensureIndex({}), /unavailable \(503\)/);
 });
 
-test("slim 1-variant index: 15 query crops, full scan, transforms stay top-1", () => {
-  assert.equal(SM.queryCrops().length, 15);
+test("slim 1-variant index: expanded query variants, full scan, transforms stay top-1", () => {
+  assert.equal(SM.queryCrops().length, 20);
   const ids = [], variants = [];
   for (let seed = 1; seed <= 60; seed++) {
     ids.push(1000 + seed);
@@ -291,7 +291,7 @@ test("slim 1-variant index: 15 query crops, full scan, transforms stay top-1", (
     let top1 = 0, top5 = 0;
     for (let seed = 1; seed <= 60; seed++) {
       const q = SM.hashQueryVariants(transform(synthCard(seed), t), SM.CANON_W, SM.CANON_H);
-      assert.equal(q.length, 15);
+      assert.equal(q.length, 68);
       const m = SM.matchIndex(index, q, 5);
       if (m[0].product_id === 1000 + seed) top1++;
       if (m.some((x) => x.product_id === 1000 + seed)) top5++;
@@ -299,4 +299,44 @@ test("slim 1-variant index: 15 query crops, full scan, transforms stay top-1", (
     assert.ok(top5 >= 57, `slim ${name}: top5 ${top5}/60`);
     assert.ok(top1 >= 48, `slim ${name}: top1 ${top1}/60`);
   }
+});
+
+test("query preprocessing: glare clip, sharpen, clahe, rotate, sharpness", () => {
+  const g = synthCard(7);
+  const clipped = SM.clipNormalizeGray(g);
+  assert.equal(clipped.length, g.length);
+  assert.ok(Math.max(...clipped) <= 255);
+  // Blown highlight is compressed, not left at 255 dominance.
+  const glare = Float64Array.from(g); glare.fill(255, 0, 500);
+  assert.ok(SM.clipNormalizeGray(glare)[0] < 255);
+  for (const fn of [SM.sharpenGray, SM.claheGray]) {
+    const out = fn(g, SM.CANON_W, SM.CANON_H);
+    assert.equal(out.length, g.length);
+    assert.ok([...out].every(Number.isFinite));
+  }
+  const rot = SM.rotateGray(g, SM.CANON_W, SM.CANON_H, 3);
+  assert.equal(rot.length, g.length);
+  assert.deepEqual([...SM.rotateGray(g, SM.CANON_W, SM.CANON_H, 0)], [...g]);
+  // Sharpness: blurred version scores lower than the original.
+  const blurred = SM.boxBlurGray ? SM.boxBlurGray(g, SM.CANON_W, SM.CANON_H, 2) : null;
+  assert.ok(SM.sharpness(g, SM.CANON_W, SM.CANON_H) > 0);
+  if (blurred) assert.ok(SM.sharpness(blurred, SM.CANON_W, SM.CANON_H)
+    < SM.sharpness(g, SM.CANON_W, SM.CANON_H));
+});
+
+test("UI: camera requests hi-res + continuous focus, tap-to-focus, torch, sharpness", () => {
+  const app = readFileSync(new URL("public/app.js", root), "utf8");
+  const html = readFileSync(new URL("public/index.html", root), "utf8");
+  assert.match(app, /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/);
+  assert.match(app, /focusMode = 'continuous'/);
+  assert.match(app, /pointsOfInterest/);
+  assert.match(app, /tapToFocus/);
+  assert.match(app, /advanced: \[\{ torch: next \}\]/);
+  assert.match(app, /startSharpnessMeter/);
+  assert.match(app, /ImageCapture/);
+  assert.match(html, /id="scanSharpness"/);
+  assert.match(html, /id="scanTorch"/);
+  assert.match(html, /id="scanFocusRing"/);
+  // Phone camera app path unchanged.
+  assert.match(html, /capture="environment"/);
 });

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-17c">
+<link rel="stylesheet" href="styles.css?v=2026-12-17d">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -234,12 +234,15 @@
             <strong id="scanPlaceholderTitle" hidden></strong>
             <span id="scanPlaceholderText" hidden></span>
           </div>
-          <video id="scanVideo" autoplay playsinline muted hidden aria-label="Camera viewfinder"></video>
+          <video id="scanVideo" autoplay playsinline muted hidden aria-label="Camera viewfinder — tap the card to focus"></video>
           <div class="scan-guide" id="scanGuide" aria-hidden="true"><span class="scan-guide-corner tl"></span><span class="scan-guide-corner tr"></span><span class="scan-guide-corner bl"></span><span class="scan-guide-corner br"></span></div>
+          <div class="scan-focus-ring" id="scanFocusRing" hidden aria-hidden="true"></div>
+          <p class="scan-sharpness" id="scanSharpness" hidden role="status" aria-live="polite"></p>
         </div>
         <div class="scan-actions">
           <button type="button" class="primary" id="scanStartCamera">Open camera</button>
           <button type="button" class="primary" id="scanCapture" hidden>Take photo</button>
+          <button type="button" id="scanTorch" hidden aria-pressed="false">Torch</button>
           <button type="button" id="scanStopCamera" hidden>Cancel camera</button>
           <button type="button" id="scanCameraAppBtn">Use phone camera app</button>
           <button type="button" id="scanUploadBtn">Upload a photo</button>
@@ -474,8 +477,8 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-17b"></script>
-<script src="scan-match.js?v=2026-12-17b"></script>
-<script src="app.js?v=2026-12-17c"></script>
+<script src="showcase-slice.js?v=2026-12-17d"></script>
+<script src="scan-match.js?v=2026-12-17d"></script>
+<script src="app.js?v=2026-12-17d"></script>
 </body>
 </html>

@@ -1450,6 +1450,17 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
   border-bottom-left-radius:14px}
 .scan-guide-corner.br{bottom:0; right:0; border-bottom-width:4px; border-right-width:4px;
   border-bottom-right-radius:14px}
+.scan-focus-ring{position:absolute; width:64px; height:64px; margin:-32px 0 0 -32px;
+  border:2px solid var(--gold); border-radius:50%; pointer-events:none;
+  box-shadow:0 0 0 1px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.45);
+  animation:scan-focus-pulse .7s ease-out}
+@keyframes scan-focus-pulse{from{transform:scale(1.35); opacity:.4} to{transform:scale(1); opacity:1}}
+.scan-sharpness{position:absolute; left:50%; bottom:10px; transform:translateX(-50%);
+  margin:0; padding:5px 12px; border-radius:999px; white-space:nowrap;
+  background:rgba(0,0,0,.68); color:#f8f8f2; font-size:13px; font-weight:700;
+  pointer-events:none}
+.scan-sharpness.sharp{color:#2ff2dd}
+.scan-sharpness.blurry{color:#ffd400}
 .scan-placeholder{position:absolute; inset:0; display:flex; flex-direction:column;
   align-items:center; justify-content:center; gap:8px; padding:24px; text-align:center;
   color:#f8f8f2; background:radial-gradient(circle at 50% 38%,#2c2c24,#050505 72%)}

@@ -38,6 +38,7 @@ const state = {
   import: { view: 'home', csvText: '', fileName: '', preview: null, source: 'collectr_csv', importId: null,
     showcaseUrl: '', showcase: null, showcaseSelected: new Set(), showcaseIncomplete: null, showcaseError: null },
   cameraStream: null,
+  cameraTrack: null, cameraTorchOn: false, sharpnessTimer: null,
 };
 
 function esc(s) {
@@ -1295,7 +1296,11 @@ async function identifyScanEntry(entry) {
     const dist = new Map(matches.map((m) => [m.product_id, m.distance]));
     entry.candidates = (data.cards || []).map((c) => ({ ...c, scanDistance: dist.get(c.product_id) }));
     if (!entry.card && entry.candidates.length) {
-      scanStatus(`Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Beta: check set, number and finish.`);
+      scanStatus(entry.confidence && entry.confidence.level === 'unsure'
+        ? 'Not sure about that one — check the matches, or retake: fill the yellow corners, tap the card to focus, wait for Sharp, and tilt slightly to kill sleeve glare.'
+        : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Beta: check set, number and finish.`);
+    } else if (!entry.card) {
+      scanStatus('No confident match — retake closer and sharper (fill the corners, tap to focus, wait for Sharp, tilt to avoid glare), or search by name.', true);
     }
   } catch (e) {
     entry.candidates = [];
@@ -1388,7 +1393,8 @@ function renderScanSheet(entry) {
       ? `<p class="scan-confidence-line"><span class="scan-confidence">${esc(entry.confidence ? entry.confidence.label : 'Possible matches')}</span></p>
          ${scanResultsHtml(entry, candidates, true)}`
       : entry.candidates
-        ? `<p class="statistics-empty">${esc(entry.confidence ? entry.confidence.label : 'No scanner match — search by name.')}</p>`
+        ? `<p class="statistics-empty">${esc(entry.confidence ? entry.confidence.label : 'No scanner match — search by name.')}</p>
+           <p class="statistics-empty">Retake tips: fill the yellow corners, tap the card to focus, wait for the Sharp label, plain background, and tilt a sleeved/toploader card slightly so light does not bounce into the lens.</p>`
         : '';
   $('scanMatches').innerHTML = `
     <p class="scan-beta-note"><strong>Beta — check the match against your card.</strong>
@@ -1437,15 +1443,55 @@ async function runScanSearch() {
       : '';
   } catch (e) { $('scanMatchStatus').textContent = e.message; }
 }
+/* In-page camera: ask for a high-resolution rear stream and continuous
+   autofocus where the browser exposes it (Chrome/Android does via
+   MediaTrackCapabilities; Safari largely does not, hence graceful
+   fallbacks everywhere). Thomas's first test was blurry because the old
+   constraint set ({facingMode} only) often yields a 640x480 stream with
+   no focus control at all. */
+async function applyCameraFocus(track, mode, point) {
+  if (!track || !track.applyConstraints) return false;
+  const caps = track.getCapabilities ? track.getCapabilities() : {};
+  const advanced = {};
+  if (mode && Array.isArray(caps.focusMode) && caps.focusMode.includes(mode))
+    advanced.focusMode = mode;
+  if (point && caps.pointsOfInterest)
+    advanced.pointsOfInterest = [point];
+  if (!Object.keys(advanced).length) return false;
+  try { await track.applyConstraints({ advanced: [advanced] }); return true; }
+  catch { return false; }
+}
+function cameraFocusHint(track) {
+  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous'))
+    return caps.pointsOfInterest
+      ? 'Continuous focus on — tap the card to focus there.'
+      : 'Continuous focus on.';
+  if (caps.pointsOfInterest) return 'Tap the card to focus.';
+  return 'If it looks blurry, move the phone back a little and hold steady — or use Use phone camera app, which focuses best.';
+}
 async function startCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     scanStatus('In-page camera is not available here — use Use phone camera app or Upload a photo.', true);
     return;
   }
   try {
-    state.cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment' }, audio: false,
-    });
+    try {
+      state.cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1920 }, height: { ideal: 1080 },
+          frameRate: { ideal: 30 },
+        },
+        audio: false,
+      });
+    } catch {
+      // Older/stricter browsers reject the ideal set; plain rear camera
+      // still beats no camera.
+      state.cameraStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }, audio: false,
+      });
+    }
     const video = $('scanVideo');
     video.srcObject = state.cameraStream;
     video.hidden = false;
@@ -1453,20 +1499,131 @@ async function startCamera() {
     $('scanStartCamera').hidden = true;
     $('scanCapture').hidden = false;
     $('scanStopCamera').hidden = false;
-    scanStatus('Line the card up inside the yellow corners, then tap Take photo.');
+    const track = state.cameraStream.getVideoTracks()[0] || null;
+    state.cameraTrack = track;
+    state.cameraTorchOn = false;
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    // Continuous focus/exposure/white-balance where supported.
+    const advanced = {};
+    if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous'))
+      advanced.focusMode = 'continuous';
+    if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous'))
+      advanced.exposureMode = 'continuous';
+    if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes('continuous'))
+      advanced.whiteBalanceMode = 'continuous';
+    if (track && Object.keys(advanced).length) {
+      try { await track.applyConstraints({ advanced: [advanced] }); } catch { /* keep defaults */ }
+    }
+    const torchBtn = $('scanTorch');
+    torchBtn.hidden = !caps.torch;
+    torchBtn.setAttribute('aria-pressed', 'false');
+    await video.play().catch(() => {});
+    const settings = track && track.getSettings ? track.getSettings() : {};
+    const res = settings.width && settings.height ? ` (${settings.width}×${settings.height})` : '';
+    scanStatus(`Line the card itself (not the sleeve/toploader edges) up inside the yellow corners${res}. ${cameraFocusHint(track)} Watch the sharpness label, then tap Take photo.`);
+    startSharpnessMeter();
   } catch (e) {
     scanStatus('Camera could not be opened — use Use phone camera app or Upload a photo instead.', true);
   }
 }
 function stopCamera() {
+  stopSharpnessMeter();
   if (state.cameraStream) state.cameraStream.getTracks().forEach((t) => t.stop());
   state.cameraStream = null;
+  state.cameraTrack = null;
+  state.cameraTorchOn = false;
   $('scanVideo').hidden = true;
   $('scanVideo').srcObject = null;
   $('scanPlaceholder').hidden = false;
   $('scanStartCamera').hidden = false;
   $('scanCapture').hidden = true;
   $('scanStopCamera').hidden = true;
+  $('scanTorch').hidden = true;
+  $('scanFocusRing').hidden = true;
+}
+/* Tap-to-focus: pointsOfInterest in normalized frame coordinates where
+   supported; a single-shot focus there, then back to continuous. The
+   ring shows where you tapped even when the browser can't act on it. */
+async function tapToFocus(ev) {
+  if (!state.cameraStream) return;
+  const stage = $('scanStage').getBoundingClientRect();
+  const x = (ev.clientX - stage.left) / stage.width;
+  const y = (ev.clientY - stage.top) / stage.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  const ring = $('scanFocusRing');
+  ring.style.left = `${x * 100}%`;
+  ring.style.top = `${y * 100}%`;
+  ring.hidden = false;
+  ring.style.animation = 'none';
+  void ring.offsetWidth; // restart pulse
+  ring.style.animation = '';
+  clearTimeout(ring._hideTimer);
+  ring._hideTimer = setTimeout(() => { ring.hidden = true; }, 1200);
+  const track = state.cameraTrack;
+  const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+  if (!caps.pointsOfInterest) return;
+  const focused = await applyCameraFocus(track, 'single-shot', { x, y });
+  if (focused) {
+    scanStatus('Focusing there — hold steady until the label says Sharp.');
+    setTimeout(() => { applyCameraFocus(track, 'continuous'); }, 900);
+  }
+}
+async function toggleTorch() {
+  const track = state.cameraTrack;
+  if (!track) return;
+  const next = !state.cameraTorchOn;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: next }] });
+    state.cameraTorchOn = next;
+    $('scanTorch').setAttribute('aria-pressed', String(next));
+    scanStatus(next
+      ? 'Torch on — angle the card slightly so the light does not bounce straight back into the lens.'
+      : 'Torch off.');
+  } catch {
+    scanStatus('Torch is not available in this browser.', true);
+  }
+}
+/* Live sharpness meter: gradient energy inside the guide, sampled a few
+   times a second on a 100x140 downscale (cheap). Tells Thomas when the
+   card is actually in focus instead of guessing from the preview. */
+function sharpnessScore(video) {
+  const crop = guideCropRect(video);
+  if (!crop || !window.ScanMatch) return null;
+  const canvas = sharpnessScore._canvas || (sharpnessScore._canvas = document.createElement('canvas'));
+  canvas.width = ScanMatch.CANON_W; canvas.height = ScanMatch.CANON_H;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(video, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
+  const gray = ScanMatch.imageDataToGray(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  return ScanMatch.sharpness ? ScanMatch.sharpness(gray, canvas.width, canvas.height) : null;
+}
+function startSharpnessMeter() {
+  stopSharpnessMeter();
+  const el = $('scanSharpness');
+  const tick = () => {
+    const video = $('scanVideo');
+    if (!state.cameraStream || video.hidden || !video.videoWidth) return;
+    const score = sharpnessScore(video);
+    if (score == null) { el.hidden = true; return; }
+    el.hidden = false;
+    if (score >= 10.5) {
+      el.textContent = 'Sharp — take the photo';
+      el.className = 'scan-sharpness sharp';
+    } else if (score >= 7.5) {
+      el.textContent = 'Almost — hold steady, tap the card to focus';
+      el.className = 'scan-sharpness';
+    } else {
+      el.textContent = 'Blurry — tap the card, move back a little, add light';
+      el.className = 'scan-sharpness blurry';
+    }
+  };
+  tick();
+  state.sharpnessTimer = setInterval(tick, 350);
+}
+function stopSharpnessMeter() {
+  if (state.sharpnessTimer) clearInterval(state.sharpnessTimer);
+  state.sharpnessTimer = null;
+  const el = $('scanSharpness');
+  if (el) el.hidden = true;
 }
 function guideCropRect(video) {
   // Map the yellow-corner guide (CSS pixels over the video element) into
@@ -1485,13 +1642,33 @@ function guideCropRect(video) {
       w: Math.min(w, video.videoWidth), h: Math.min(h, video.videoHeight) };
   } catch { return null; }
 }
-function capturePhoto() {
+async function capturePhoto() {
   const video = $('scanVideo');
   if (!video.videoWidth) { scanStatus('Camera is still starting — try again in a moment.', true); return; }
+  const crop = guideCropRect(video);
+  // Prefer a full-sensor still via ImageCapture (Chrome/Android): sharper
+  // than a video frame and uses the camera's still autofocus. The guide
+  // crop maps by frame fractions, so a different still resolution is fine.
+  const track = state.cameraTrack;
+  if (track && window.ImageCapture) {
+    try {
+      const blob = await new ImageCapture(track).takePhoto();
+      const url = URL.createObjectURL(blob);
+      const img = await ScanMatch.loadPhotoImage(url);
+      const mapped = crop ? {
+        x: crop.x / video.videoWidth * img.naturalWidth,
+        y: crop.y / video.videoHeight * img.naturalHeight,
+        w: crop.w / video.videoWidth * img.naturalWidth,
+        h: crop.h / video.videoHeight * img.naturalHeight,
+      } : null;
+      addScanEntry(url, mapped);
+      return;
+    } catch { /* fall through to the video frame */ }
+  }
   const canvas = document.createElement('canvas');
   canvas.width = video.videoWidth; canvas.height = video.videoHeight;
   canvas.getContext('2d').drawImage(video, 0, 0);
-  addScanEntry(canvas.toDataURL('image/jpeg', 0.85), guideCropRect(video));
+  addScanEntry(canvas.toDataURL('image/jpeg', 0.92), crop);
 }
 function handleScanFile(input) {
   const file = input.files && input.files[0];
@@ -2298,6 +2475,8 @@ function bindEvents() {
   // Scan
   $('scanStartCamera').addEventListener('click', startCamera);
   $('scanCapture').addEventListener('click', capturePhoto);
+  $('scanTorch').addEventListener('click', toggleTorch);
+  $('scanStage').addEventListener('click', tapToFocus);
   $('scanStopCamera').addEventListener('click', () => { stopCamera(); scanStatus('Camera closed.'); });
   $('scanCameraAppBtn').addEventListener('click', () => $('scanCaptureInput').click());
   $('scanUploadBtn').addEventListener('click', () => $('scanUploadInput').click());
