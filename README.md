@@ -854,3 +854,58 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   when Thomas says go (trivially safe: 3 queries/day).
 - Tests 86/86 (test/cron.test.js added). Ingest dry-run offline
   Dec 17 vs Dec 16: 55,670 rows emitted, 0 fetches.
+- Daily sync 2026-12-17 applied 2026-12-17 evening MST (manual):
+  ingest `--date=2026-12-17 --changed-only --prev-date=2026-12-16`
+  (TCGCSV fetched once), 3 new sealed catalogue rows added
+  (739089/739090 unpriced, 739092 Mega Rayquaza ex Premium
+  Tournament Collection $99) so its price/history rows apply;
+  `data/sync-2026-12-17.sql` locally FK-validated (rerun = 3
+  sync_state changes), applied via D1 import API in one ingest:
+  55,661 changes / 55,675 rows written of the 100k UTC-day budget.
+  Verified: prices_updated_on/history_latest_on = 2026-12-17,
+  price_history day 20803 = 30,968 + day 20804 = 30,965 rows
+  (2 days of history), cards 33,126, prices 45,887. Evening-MST
+  cadence keeps each sync in its own UTC write day.
+
+### Card-detail open smoothness, desktop + mobile (2026-12-17 evening MST)
+- Thomas: detail sheet not smooth on desktop, asked if loading skips
+  animation. Root cause: `openDetail` awaited `/api/cards/:id` (5 D1
+  queries) + full innerHTML render BEFORE unhiding the sheet, and
+  desktop `.detail.open` had NO animation (only phones had sheet-up).
+  So: click -> nothing during fetch -> fully-painted sheet pops in
+  (desktop) / animates with full paint cost (mobile).
+- Fix both breakpoints: skeleton sheet (known tile name/set/Market/
+  image) opens immediately, fetch in parallel, fill held until slide
+  finishes (340ms, skipped for reduced-motion), graph+graded paint
+  deferred to requestIdleCallback, detail image eager+async decode,
+  backdrop fade, transform/opacity-only animation. Desktop now
+  sheet-in-right .3s; mobile sheet-up .32s unchanged, closing/swipe
+  classes untouched. Stale-fetch guard via state.detailSeq.
+- Tests 92/92 (test/detail-open.test.js). Deployed via GitHub: fix
+  pushed to branch go-live (7b10c3a), new branch staging created from
+  it so git build updates staging alias (direct-upload branch=staging
+  now 400s: branch must exist in repo). Staging root 200, /api/me
+  401, served app.js?v=2026-12-17c + styles.css hashes match local.
+  Production untouched, no D1 writes. Temp deploy chunks deleted.
+
+### Scanner real-photo robustness (2026-12-17 late MST)
+- Thomas tested: scan only consistent when clear; in-page camera seemed
+  to lack focus; sleeved/toploader had not matched yet. Root cause part 1:
+  getUserMedia asked only {facingMode} -> often low-res, no focus control.
+  Now: ideal 1920x1080 rear + continuous focus/exposure/WB where
+  capabilities allow, tap-to-focus (pointsOfInterest + single-shot, ring
+  UI), torch toggle where supported, live sharpness meter (gradient
+  energy in guide; Sharp >=10.5 calibrated on catalogue images),
+  ImageCapture full-sensor still preferred with guide-crop mapping,
+  JPEG 0.92 fallback, low-confidence retake guidance. Phone camera app
+  path unchanged. No auto-capture (sharpness guidance instead).
+- Matcher: 15 crops -> 68 query variants (base crops to 0.76 scale,
+  glare soft-clip normalize, unsharp, +/-3deg rotations) and distance
+  reweighted to 0.25*(d64+p64+art) + 3*d256 (query-side only, no index
+  rebuild). Simulated sleeve/toploader transforms (glare streaks, haze,
+  blur, plastic frame, rotation; n=60/transform, full 28,153 index):
+  clear top1/top5 48/59 -> ~49/59, sleeve 30/51 -> 45/59,
+  toploader 11/23 -> 39/56, hard 2/4 -> ~14/27 (d256-only proxy).
+  Simulations are harsher than a careful real photo; Thomas's labelled
+  failing photos remain the tuning gold.
+- Tests 94/94.

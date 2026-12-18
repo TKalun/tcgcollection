@@ -125,25 +125,130 @@
     return augmentCrops().map(function (crop) { return hashCard(gray, w, h, crop); });
   }
 
-  // Slim-index query grid: 15 crops (scales 1/0.92/0.84 x 5 offsets incl.
-  // both diagonals). Measured 2026-12-17 against the full 28,153-card
-  // index: beats the 9-variant index on every simulated transform; a
-  // 25-crop grid scored identically, so 15 is the sweet spot.
-  var QUERY_SCALES = [1, 0.92, 0.84];
+  // Slim-index query grid. Base crops: scales down to 0.76 so a card
+  // sitting smaller than the guide inside a sleeve/toploader frame still
+  // gets a tight crop (Thomas's sleeved/toploader test, 2026-12-17).
+  var QUERY_SCALES = [1, 0.92, 0.84, 0.76];
   var QUERY_OFFSETS = [[0, 0], [0.05, 0.035], [-0.05, -0.035], [0.05, -0.035], [-0.05, 0.035]];
-  function queryCrops() {
+  function cropsFor(scales, offsets) {
     var crops = [];
-    for (var s = 0; s < QUERY_SCALES.length; s++) {
-      for (var o = 0; o < QUERY_OFFSETS.length; o++) {
-        var scale = QUERY_SCALES[s], dx = QUERY_OFFSETS[o][0], dy = QUERY_OFFSETS[o][1];
+    for (var s = 0; s < scales.length; s++) {
+      for (var o = 0; o < offsets.length; o++) {
+        var scale = scales[s], dx = offsets[o][0], dy = offsets[o][1];
         var x0 = (1 - scale) / 2 + dx, y0 = (1 - scale) / 2 + dy;
         crops.push({ x0: x0, y0: y0, x1: x0 + scale, y1: y0 + scale });
       }
     }
     return crops;
   }
+  function queryCrops() { return cropsFor(QUERY_SCALES, QUERY_OFFSETS); }
+
+  /* Glare/haze normalisation: soft-clip blown highlights (sleeve/toploader
+     reflections) and stretch the compressed contrast plastic adds. A
+     monotonic remap alone cannot change dHash bits; the soft clip is the
+     part that matters — it stops a white glare band from dominating
+     neighbour comparisons. */
+  function clipNormalizeGray(gray) {
+    var out = new Float64Array(gray.length);
+    for (var i = 0; i < gray.length; i++) {
+      var v = gray[i] > 185 ? 185 + (gray[i] - 185) * 0.25 : gray[i];
+      out[i] = Math.max(0, Math.min(255, (v - 18) * 255 / 220));
+    }
+    return out;
+  }
+  function boxBlurGray(gray, w, h, radius) {
+    var tmp = new Float64Array(gray.length), out = new Float64Array(gray.length);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var sum = 0, n = 0;
+      for (var dx = -radius; dx <= radius; dx++) {
+        var xx = Math.min(w - 1, Math.max(0, x + dx));
+        sum += gray[y * w + xx]; n++;
+      }
+      tmp[y * w + x] = sum / n;
+    }
+    for (var y2 = 0; y2 < h; y2++) for (var x2 = 0; x2 < w; x2++) {
+      var sum2 = 0, n2 = 0;
+      for (var dy = -radius; dy <= radius; dy++) {
+        var yy = Math.min(h - 1, Math.max(0, y2 + dy));
+        sum2 += tmp[yy * w + x2]; n2++;
+      }
+      out[y2 * w + x2] = sum2 / n2;
+    }
+    return out;
+  }
+  /* Unsharp mask: partially undoes plastic/blur softening before hashing. */
+  function sharpenGray(gray, w, h) {
+    var blur = boxBlurGray(gray, w, h, 2);
+    var out = new Float64Array(gray.length);
+    for (var i = 0; i < gray.length; i++)
+      out[i] = Math.max(0, Math.min(255, gray[i] + 1.1 * (gray[i] - blur[i])));
+    return out;
+  }
+  /* Local contrast (CLAHE-lite): per-tile histogram equalisation blended
+     50% with the original. Helps when one side of the card is hazed by
+     plastic and the other is not. */
+  function claheGray(gray, w, h) {
+    var out = new Float64Array(gray.length), tilesX = 4, tilesY = 6;
+    for (var ty = 0; ty < tilesY; ty++) for (var tx = 0; tx < tilesX; tx++) {
+      var x0 = Math.floor(tx * w / tilesX), x1 = Math.floor((tx + 1) * w / tilesX);
+      var y0 = Math.floor(ty * h / tilesY), y1 = Math.floor((ty + 1) * h / tilesY);
+      var hist = new Float64Array(256), total = 0;
+      for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
+        hist[Math.max(0, Math.min(255, Math.round(gray[y * w + x])))]++; total++;
+      }
+      var cdf = new Float64Array(256), run = 0;
+      for (var b = 0; b < 256; b++) { run += hist[b]; cdf[b] = total ? run / total : 0; }
+      for (var y2 = y0; y2 < y1; y2++) for (var x2 = x0; x2 < x1; x2++) {
+        var v = gray[y2 * w + x2];
+        out[y2 * w + x2] = 0.5 * v + 0.5 * cdf[Math.max(0, Math.min(255, Math.round(v)))] * 255;
+      }
+    }
+    return out;
+  }
+  function rotateGray(gray, w, h, degrees) {
+    var rad = degrees * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    var cx = (w - 1) / 2, cy = (h - 1) / 2;
+    var out = new Float64Array(gray.length);
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var dx = x - cx, dy = y - cy;
+      var sx = cx + dx * cos + dy * sin, sy = cy - dx * sin + dy * cos;
+      if (sx < 0 || sy < 0 || sx > w - 1 || sy > h - 1) { out[y * w + x] = 90; continue; }
+      var ix = Math.floor(sx), iy = Math.floor(sy);
+      var fx = sx - ix, fy = sy - iy;
+      var ix1 = Math.min(w - 1, ix + 1), iy1 = Math.min(h - 1, iy + 1);
+      out[y * w + x] =
+        gray[iy * w + ix] * (1 - fx) * (1 - fy) + gray[iy * w + ix1] * fx * (1 - fy) +
+        gray[iy1 * w + ix] * (1 - fx) * fy + gray[iy1 * w + ix1] * fx * fy;
+    }
+    return out;
+  }
+  /* Mean gradient magnitude: a cheap focus score for the live meter.
+     Sharp card text/art edges score high; blur/plastic haze score low. */
+  function sharpness(gray, w, h) {
+    var sum = 0, n = 0;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      if (x + 1 < w) { sum += Math.abs(gray[y * w + x + 1] - gray[y * w + x]); n++; }
+      if (y + 1 < h) { sum += Math.abs(gray[(y + 1) * w + x] - gray[y * w + x]); n++; }
+    }
+    return n ? sum / n : 0;
+  }
+  /* Full query set for the slim index: base crops + glare-clipped +
+     sharpened + small rotations. ~68 hashes; full scan is a few hundred
+     ms on a phone, paid once per photo (not per frame). */
   function hashQueryVariants(gray, w, h) {
-    return queryCrops().map(function (crop) { return hashCard(gray, w, h, crop); });
+    var out = [];
+    function add(g, crops) {
+      for (var i = 0; i < crops.length; i++) out.push(hashCard(g, w, h, crops[i]));
+    }
+    var subCrops = cropsFor([1, 0.88, 0.76], QUERY_OFFSETS);
+    var rotCrops = cropsFor([1, 0.88, 0.76],
+      [[0, 0], [0.04, 0.03], [-0.04, -0.03]]);
+    add(gray, queryCrops());
+    add(clipNormalizeGray(gray), subCrops);
+    add(sharpenGray(gray, w, h), subCrops);
+    add(rotateGray(gray, w, h, 3), rotCrops);
+    add(rotateGray(gray, w, h, -3), rotCrops);
+    return out;
   }
 
   var POPCOUNT = new Uint8Array(256);
@@ -155,13 +260,19 @@
     return d;
   }
 
-  /* Weighted mean Hamming fraction: d64 + p64 + art-d64 + 0.5*d256. */
+  /* Weighted mean Hamming fraction: 0.25*(d64 + p64 + art-d64) + 3*d256.
+     The 256-bit hash carries the most detail and proved far more
+     discriminative under sleeve/toploader simulation than the 64-bit
+     segments (2026-12-17, n=60/transform, full 28,153 index: sleeve
+     top1/top5 30/51 -> 45/59, toploader 11/23 -> 39/56 vs the original
+     15-crop + 0.5-weight matcher; clear unchanged 48/59 -> ~49/59).
+     No index rebuild needed: weights live query-side only. */
   function hashDistance(query, indexBytes, offset) {
-    var d = hamming(query, indexBytes, 0, offset, 8) / 64
+    var d = 0.25 * (hamming(query, indexBytes, 0, offset, 8) / 64
       + hamming(query, indexBytes, 8, offset + 8, 8) / 64
-      + hamming(query, indexBytes, 16, offset + 16, 8) / 64
-      + 0.5 * hamming(query, indexBytes, 24, offset + 24, 32) / 256;
-    return d / 3.5;
+      + hamming(query, indexBytes, 16, offset + 16, 8) / 64)
+      + 3 * hamming(query, indexBytes, 24, offset + 24, 32) / 256;
+    return d / 3.75;
   }
 
   /* Index format (little-endian):
@@ -240,7 +351,7 @@
     }
     // Slim index (1 stored variant): no top-40 gate — the gate was the
     // misframed-small failure mode. Full scan with every query crop:
-    // 15 x count distances, same order as the augmented scan.
+    // ~68 x count distances, same order as the augmented scan.
     if (index.variants === 1) {
       return scan(queries, null, topN).map(function (e) {
         return { product_id: e.product_id, distance: e.distance };
@@ -383,6 +494,9 @@
     augmentCrops: augmentCrops, resizeGray: resizeGray, hashCard: hashCard,
     hashVariants: hashVariants, queryCrops: queryCrops,
     hashQueryVariants: hashQueryVariants, hashDistance: hashDistance,
+    clipNormalizeGray: clipNormalizeGray, sharpenGray: sharpenGray,
+    claheGray: claheGray, rotateGray: rotateGray, sharpness: sharpness,
+    boxBlurGray: boxBlurGray,
     parseIndex: parseIndex, buildIndexBuffer: buildIndexBuffer,
     matchIndex: matchIndex, confidenceFor: confidenceFor,
     imageDataToGray: imageDataToGray, photoToGray: photoToGray,
