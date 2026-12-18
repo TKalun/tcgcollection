@@ -1,0 +1,1977 @@
+/* Two themes, swapped with the sun / moon button at the top:
+   dark is the black-and-yellow theme; light is its white version —
+   white surfaces, near-black text, the same yellow accents (darkened
+   to --gold-text where yellow is used as text, so it stays readable
+   on white). Total is jade in both. */
+:root{
+  color-scheme:dark;
+  --bg:#050505; --bg2:#10100c; --panel:#10100e; --panel2:#181812;
+  --surface:#1b1b17; --surface-2:#26261f; --surface-3:#2c2c24; --input-bg:#1c1c18;
+  --ink:#f8f8f2; --muted:#c7c7ba; --faint:#9c9c8e; --line:#34342b; --line-strong:#45422e;
+  --card:#1b1b17; --card-top:#22221c; --card-ink:#f8f8f2; --card-muted:#a9a99b; --card-line:#3d3d33;
+  --accent:#ffd400; --accent-ink:#171400; --accent-ink-soft:#3d3200; --accent-hover:#ffe14d;
+  --accent-border:#8a7a00;
+  /* Selection gradient: the same yellow-to-black-to-yellow style,
+     but rounded instead of a straight diagonal — an elliptical
+     radial gradient anchored near the top-left, so the colour
+     bands curve in arcs around that corner rather than running
+     in straight stripes. Still deliberately off-balance: a
+     compact, bright yellow glow at the top-left drops quickly
+     into a black arc shifted toward that corner, holds dark past
+     the middle, then returns more gradually to a deeper gold at
+     the bottom-right, so the two yellows never match. It fills
+     selected tabs, toggles, primary buttons and badges instead of
+     flat yellow. The dark stretch still sits behind most labels,
+     so selection labels are cream (--selection-ink) rather than
+     the dark ink used on flat yellow, with a soft dark text shadow
+     carrying the ends of longer labels over the mustard transition
+     into the yellow corners. Hover brightens both yellows and
+     lifts the black a touch, keeping the same uneven stops. This
+     is the dark theme's version; the light theme below keeps the
+     same rounded, off-centre geometry but swaps the black centre
+     for white, matching its white surfaces. */
+  --selection-bg:radial-gradient(ellipse farthest-corner at 14% 6%,#ffd400 0%,#c79a00 14%,#0a0a08 38%,#141310 58%,#7a5c00 82%,#e8b400 100%);
+  --selection-bg-hover:radial-gradient(ellipse farthest-corner at 14% 6%,#ffe14d 0%,#d9ae1a 14%,#201f18 38%,#29271e 58%,#96700a 82%,#f5c400 100%);
+  --selection-ink:#f8f8f2; --selection-ink-soft:#e8e4d0;
+  --selection-text-shadow:0 1px 2px rgba(0,0,0,.65),0 0 4px rgba(0,0,0,.35);
+  --selection-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(0,0,0,.35); --gold:#ffd400; --gold-text:#ffd400; --list-name:#ffffff;
+  --hover-bg:#2c2a18; --hover-bg-strong:#33301a; --check:#ffd400; --inverse-ink:#171400;
+  --banner-bg:#262006; --banner-ink:#ffec9e; --banner-line:#6e5c00;
+  /* Jade text (totals, first-green badges, positive nets and the
+     portfolio graph line / fill), brightened for the near-black theme. */
+  --green:#00e0c7; --total-green:#2ff2dd; --green-bg:#062b28; --green-bg-strong:#083a36;
+  --green-border:#12a594; --green-ink:#7df2e2; --green-ink-strong:#c9fdf5; --success-ink:#5fe8d4;
+  --amber:#ffd94d; --amber-bg:#2e2703; --amber-border:#a68a00; --amber-ink-strong:#fff3b0;
+  /* Red text (negative changes, red graded cells, error / danger):
+     bright coral-crimson, the colour-wheel complement of the
+     turquoise above at the same saturation and brightness. The
+     cell backgrounds stay near-black crimson so the red text
+     keeps its contrast on them; the light theme deepens the
+     same hue for white surfaces. */
+  --red:#e0002d; --red-bg:#1f0006; --red-bg-strong:#260008; --red-border:#c40028;
+  --red-ink:#e0002d; --red-ink-strong:#e0002d; --danger-ink:#e0002d;
+  --na:#9c9c8e; --na-bg:#26261f; --detail-img-top:#2b2a1a; --bar-pale:#f5eeda;
+  --shadow:rgba(0,0,0,.5); --overlay-chip:rgba(5,5,5,.88);
+  --radius:14px;
+  /* Sticky stack (Portfolios + Catalogue): the search bar, then the
+     current-portfolio / selection strip directly under it, then (on
+     Portfolios) the sort bar. The collapsed heights and the gap are
+     shared vars so each bar sticks flush under the one above; the
+     gear extension grows the search bar downward over the strip and
+     sort bar until it is collapsed again. All three are kept slim —
+     together they take about the height the search and sort bars
+     alone used to. */
+  --sticky-search-top:6px; --search-shell-height:56px;
+  --selection-bar-height:30px; --sticky-stack-gap:5px;
+  /* Page nav (Portfolios / Explore / Scan / Insight / Market / Info),
+     pinned to the bottom of the viewport on every page. Its height
+     is a shared var so the foot of each page and the back-to-top
+     button can both clear it;
+     --page-nav-offset (on body, below) adds the gap under it and
+     the bottom safe area. */
+  --page-nav-height:69px;
+  /* Approx. height of the Scan album bar stuck above the page nav;
+     the back-to-top button uses it to clear the bar on Scan. */
+  --scan-album-bar-height:126px;
+}
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#ffffff; --bg2:#fffdf2; --panel:#ffffff; --panel2:#faf8ee;
+  --surface:#ffffff; --surface-2:#f5f2e4; --surface-3:#ece8d8; --input-bg:#ffffff;
+  --ink:#161610; --muted:#4c4c42; --faint:#6f6f62; --line:#ddd8c4; --line-strong:#c9c2a3;
+  --card:#ffffff; --card-top:#fffdf4; --card-ink:#161610; --card-muted:#5c5c50; --card-line:#ddd8c4;
+  --accent:#ffd400; --accent-ink:#171400; --accent-ink-soft:#3d3200; --accent-hover:#ffe14d;
+  --accent-border:#a68a00; --gold:#ffd400; --gold-text:#7a5c00; --list-name:#000000;
+  /* Selection gradient, matched to the light theme: the dark
+     theme's rounded yellow-to-black-to-yellow with the black
+     centre swapped for the light theme's white — same elliptical
+     anchor near the top-left and the same uneven stops, so a
+     compact bright yellow corner pales quickly into white, holds
+     light past the middle, then returns gradually to deeper gold
+     at the bottom-right. Labels flip to near-black to sit on the
+     white centre (ends stay readable over the yellow corners),
+     the text shadow becomes a soft light halo, and an inset gold
+     ring keeps the pale centre defined against white panels.
+     Hover warms the centre and deepens both yellows. */
+  --selection-bg:radial-gradient(ellipse farthest-corner at 14% 6%,#ffd400 0%,#ffec8a 14%,#ffffff 38%,#fff8dc 58%,#f2c94c 82%,#e8b400 100%);
+  --selection-bg-hover:radial-gradient(ellipse farthest-corner at 14% 6%,#ffe14d 0%,#fff0a3 14%,#fffdf2 38%,#fff3bf 58%,#e8b400 82%,#ffd400 100%);
+  --selection-ink:#171400; --selection-ink-soft:#3d3200;
+  --selection-text-shadow:0 1px 2px rgba(255,255,255,.65),0 0 4px rgba(255,248,220,.5);
+  --selection-shadow:inset 0 0 0 1px rgba(166,138,0,.55),inset 0 1px 0 rgba(255,255,255,.8),inset 0 -1px 0 rgba(122,92,0,.35);
+  --hover-bg:#fff6cc; --hover-bg-strong:#ffedb0; --check:#7a5c00; --inverse-ink:#ffffff;
+  --banner-bg:#fff3bf; --banner-ink:#5c4300; --banner-line:#c9a227;
+  /* The same jade, deepened so it stays readable as text on white. */
+  --green:#008577; --total-green:#008577; --green-bg:#e0f5f2; --green-bg-strong:#d2efea;
+  --green-border:#12a594; --green-ink:#00665c; --green-ink-strong:#004d45; --success-ink:#008577;
+  --amber:#7a5c00; --amber-bg:#fff3bf; --amber-border:#c9a227; --amber-ink-strong:#5c4300;
+  --red:#c00026; --red-bg:#fde8ec; --red-bg-strong:#fbdce3; --red-border:#d6002b;
+  --red-ink:#c00026; --red-ink-strong:#c00026; --danger-ink:#c00026;
+  --na:#6f6f62; --na-bg:#f1efe6; --detail-img-top:#fff6cc; --bar-pale:#d9b400;
+  --shadow:rgba(80,65,0,.16); --overlay-chip:rgba(255,255,255,.92);
+}
+*{box-sizing:border-box}
+/* scrollbar-gutter keeps the scrollbar's space reserved while the
+   portfolios drawer locks page scroll, so the page behind it does not
+   shift sideways when the drawer opens or closes. */
+html{scroll-behavior:smooth; scrollbar-gutter:stable;
+  /* Anchored / focused content stops clear of the bottom page nav. */
+  scroll-padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{
+  /* Total room the bottom page nav takes: its height, the gap
+     under it, and the bottom safe area. Defined here rather than
+     on :root so --bottom-padding resolves wherever the host sets
+     it; everything that must clear the nav uses this one var. */
+  --page-nav-offset:calc(var(--page-nav-height) + 10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  margin:0; color:var(--ink); background:linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; line-height:1.45;
+  /* Blinker everywhere, prices and figures included (trial, as on
+     DeckTradr, with the weights stepped down one notch: what was
+     extra-bold 800 is now bold 700, and what was bold 700 — the
+     browser-default headings / b / strong included, see the rule
+     below — is now semi-bold 600; 400 body text is unchanged, and
+     Blinker has no 500, so any 500 falls back to 400). Tabular
+     figures are requested so digits line up where supported. */
+  font-variant-numeric:tabular-nums;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+/* Browser-default bold (headings, b, strong) stepped down to
+   semi-bold, matching the explicit 700 -> 600 change; rules that
+   set their own weight (prices, badges, section tags) still win. */
+h1,h2,h3,h4,h5,h6,b,strong{font-weight:600}
+button,input,select{font:inherit; min-height:42px; border-radius:9px}
+::selection{background:#ffd400; color:#171400}
+/* touch-action:manipulation stops rapid taps on the - qty + steppers
+   being read as a double-tap zoom, which shifted the screen. */
+button{cursor:pointer; touch-action:manipulation; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:9px 14px; font-weight:600}
+button:hover{border-color:var(--accent-border)}
+button.primary{background:var(--selection-bg); border-color:var(--accent-border); color:var(--selection-ink)}
+button.primary:hover{background:var(--selection-bg-hover)}
+/* Everything filled with the selection gradient shares its inset
+   edge shadow and the label's text shadow (see --selection-bg;
+   cream on black in the dark theme, near-black on white in the
+   light); elements with their own drop shadow
+   (.back-to-top, .lists-tab) keep it — their rules come later. */
+button.primary,.page-nav a[aria-current="page"],.gear-btn[aria-expanded="true"],
+.sort-head.active,.edit-order-btn[aria-pressed="true"],.close-drawer,.close-detail,
+.range-toggle button[aria-pressed="true"],.statistics-picker-quick[aria-pressed="true"],
+.scope-picker-row-btn[aria-pressed="true"],.statistics-stat-selector button.active,
+.filter-badge,.back-to-top,.lists-tab,.meta-chip.raw-chip,.sec-tag.psa-tag,
+.change-card .rank,.input-clear-btn:hover{
+  box-shadow:var(--selection-shadow); text-shadow:var(--selection-text-shadow)}
+button:disabled{opacity:.55; cursor:default}
+input,select{border:1px solid var(--line); background:var(--input-bg); color:var(--ink); padding:9px 11px; width:100%}
+input::placeholder{color:var(--faint)}
+:focus-visible{outline:3px solid var(--gold-text); outline-offset:2px}
+.wrap{max-width:1240px; margin:0 auto; padding:18px 16px calc(var(--page-nav-offset) + 28px)}
+/* Top row: a small logo and wordmark on the left, where the page
+   titles used to sit — a fan of three card outlines with a pair of
+   Pikachu ears (yellow, black-tipped) peeking out from behind the
+   centre card, beside "Kalun TCG / COLLECTION" in the
+   black-and-yellow theme — balanced
+   by the currency button and then the light / dark swap at its
+   right end: a sun in the dark theme (tap for the white version),
+   a moon in the light theme (tap back to black and yellow). It sits
+   above every page, so the lockup and both controls are in the same
+   spot on every page. It is
+   kept small and clean: no big title, no description, nothing to tap. */
+.top-row{display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0 0 16px}
+.brand{display:flex; align-items:center; gap:11px; min-width:0}
+.top-motif{width:56px; height:auto; flex:0 0 auto; display:block}
+.wordmark{display:grid; gap:3px; line-height:1; white-space:nowrap}
+.wordmark-main{font-size:19px; font-weight:700; letter-spacing:.01em; color:var(--ink)}
+.wordmark-main span{color:var(--gold-text)}
+.wordmark-sub{font-size:9px; font-weight:700; letter-spacing:.34em; text-transform:uppercase; color:var(--gold-text)}
+.top-actions{display:flex; align-items:center; gap:8px; flex:0 0 auto}
+/* Currency button: shows only the currency prices are currently in —
+   the US flag + USD, or the Canadian flag + CAD — and tapping it
+   switches to the other. The flags are small inline SVGs (not emoji,
+   so they render the same on every platform). */
+.currency-btn{height:48px; min-height:48px; padding:0 13px;
+  display:inline-flex; align-items:center; gap:8px; border-radius:999px;
+  background:var(--panel); color:var(--ink); border-color:var(--line);
+  font-weight:700; letter-spacing:.04em}
+.currency-btn:hover{border-color:var(--accent-border); background:var(--surface-2)}
+.currency-btn .flag{width:26px; height:18px; display:block; overflow:hidden;
+  border-radius:3px; box-shadow:0 0 0 1px var(--line-strong)}
+.currency-btn .flag-ca{display:none}
+.currency-btn[data-current="CAD"] .flag-ca{display:block}
+.currency-btn[data-current="CAD"] .flag-us{display:none}
+.theme-toggle{flex:0 0 auto; width:48px; height:48px; min-height:48px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center; border-radius:999px;
+  background:var(--panel); color:var(--gold-text); border-color:var(--line)}
+.theme-toggle:hover{border-color:var(--accent-border); background:var(--surface-2)}
+.theme-toggle svg{width:24px; height:24px; display:block}
+.theme-toggle .icon-moon{display:none}
+html[data-theme="light"] .theme-toggle .icon-sun{display:none}
+html[data-theme="light"] .theme-toggle .icon-moon{display:block}
+.banner{background:var(--banner-bg); color:var(--banner-ink); border:1px solid var(--banner-line); border-radius:10px; padding:11px 14px; margin:0 0 16px; font-size:14px}
+.banner strong{display:block}
+/* Portfolios, Explore, Scan, Insight, Market and Info are separate
+   pages in this preview, switched with this nav (and the #lists /
+   #catalogue / #scan / #statistics / #market / #info hashes). The nav itself
+   is pinned to the bottom of the viewport on every page — a bottom
+   tab bar, centred and capped at the width it had at the top — so
+   the page headers stay in thumb reach however far down you are,
+   and the top of the page is just the brand row. It sits above the
+   sticky search stack and the side tab, but under the drawer,
+   detail sheet and dialogs. In the DOM it stays after the brand
+   row, so keyboard and screen-reader order still meet it first. */
+.page-nav{position:fixed; z-index:19; left:50%; transform:translateX(-50%);
+  bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  width:min(860px,calc(100% - 24px));
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px;
+  margin:0; padding:6px;
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 16px 40px var(--shadow)}
+/* Each page header carries a line icon over its label, tab-bar
+   style: a fan of cards for Portfolios, a book for Catalogue, scan
+   corners for Scan, bars for Statistics and an i in a circle for
+   Info. The icons take the label's colour (muted, ink on hover,
+   the selection ink on the current page's gradient centre), so
+   both themes stay in step. */
+.page-nav a{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  min-height:52px; padding:6px 14px; border-radius:9px; color:var(--muted);
+  font-size:15px; font-weight:700; line-height:1.15; text-decoration:none}
+.page-nav-icon{width:22px; height:22px; flex:0 0 auto; display:block}
+.page-nav a:hover{color:var(--ink); background:var(--surface)}
+.page-nav a[aria-current="page"]{background:var(--selection-bg); color:var(--selection-ink)}
+.page[hidden]{display:none!important}
+/* The portfolios drawer tab belongs to the Portfolios, Catalogue and
+   Scan pages, so the current portfolio is picked the same way on all
+   three; Insight, Market and Info do not have it. The current-portfolio
+   strip belongs to Portfolios and Catalogue only, sticking under the
+   search bar there — Scan shows no current-portfolio sticky at all.
+   Card selection itself is kept while you visit the Catalogue or
+   Scan page, but its Move / Clear controls only expand on the
+   Portfolios page. */
+body:not([data-page="lists"]):not([data-page="catalogue"]):not([data-page="scan"]) .lists-tab,
+body:not([data-page="lists"]):not([data-page="catalogue"]) .selection-bar{display:none!important}
+.toolbar{display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-bottom:8px}
+#status{color:var(--muted); font-size:14px; margin:4px 0 16px; min-height:21px}
+/* Export, the quiet "Prices updated" line beside it and the status
+   line under them sit at the bottom of the Portfolios page. Prices
+   update automatically once a day, so there is no update button. */
+.bottom-actions{margin-top:26px}
+.bottom-actions #status{margin-bottom:0}
+.prices-updated{color:var(--muted); font-size:14px}
+.panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:16px}
+.panel h2{font-size:18px; margin:0 0 12px}
+.lists{list-style:none; margin:0; padding:0; display:grid; gap:6px}
+.lists li{display:flex; align-items:center; gap:6px}
+.list-btn{flex:1; display:flex; justify-content:space-between; align-items:center; gap:10px; text-align:left; background:transparent; border-color:transparent; padding:10px}
+/* Portfolio names are plain white in the dark theme and plain black
+   in the light theme (--list-name), everywhere they appear: drawer,
+   current-portfolio header, selection strip, detail sheet, Statistics
+   and the Scan add-to-portfolio popup. */
+.list-btn>span{color:var(--list-name)}
+.list-btn small{color:var(--faint); font-weight:500; white-space:nowrap; font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:11.5px}
+.list-btn[aria-pressed="true"]{background:var(--surface-2); border-color:var(--line-strong)}
+/* Row actions beside every portfolio: rename and delete. The padlock
+   toggle lives at the top right of the rename popup (see
+   .rename-lock); a locked portfolio shows no delete button at all
+   until it is unlocked again. */
+.del-list,.rename-list{flex:0 0 40px; width:40px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center}
+.del-list{color:var(--danger-ink); font-size:18px}
+.rename-list{color:var(--gold-text); font-size:17px}
+.add-list{display:flex; gap:8px; margin-top:12px}
+.add-list input{flex:1; min-width:0}
+.note{color:var(--muted); font-size:13px; margin:12px 0 0}
+/* Sticky search bar with a gear button, on Portfolios and Catalogue: the
+   search field stays pinned to the top of the viewport while scrolling,
+   and the gear expands / collapses the other filters as an extension
+   of the same bar. A count badge on the gear shows how many of those
+   hidden filters are active while the extension is collapsed. */
+.search-shell{position:sticky; top:var(--sticky-search-top); z-index:15;
+  background:var(--panel); border:1px solid var(--line-strong); border-radius:12px;
+  padding:6px; margin-bottom:var(--sticky-stack-gap); box-shadow:0 8px 20px var(--shadow)}
+.search-shell--catalogue{margin:0}
+.search-bar-row{display:flex; gap:9px; align-items:stretch}
+.search-field{position:relative; flex:1 1 auto; min-width:0; display:block}
+.search-field .search-icon{position:absolute; left:12px; top:50%; transform:translateY(-50%);
+  width:20px; height:20px; color:var(--faint); pointer-events:none; z-index:1}
+.search-field input{min-height:42px; height:42px; padding-left:40px; font-size:16px}
+.sr-only{position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
+.gear-btn{position:relative; flex:0 0 42px; width:42px; min-height:42px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center; border-radius:10px;
+  background:var(--surface-2); color:var(--gold-text)}
+.gear-btn svg{width:23px; height:23px; display:block; transition:transform .25s ease}
+.gear-btn:hover{border-color:var(--accent-border); background:var(--hover-bg)}
+.gear-btn[aria-expanded="true"]{background:var(--selection-bg); color:var(--selection-ink); border-color:var(--accent-border)}
+.gear-btn[aria-expanded="true"] svg{transform:rotate(45deg)}
+.filter-badge{position:absolute; top:-7px; right:-7px; min-width:21px; height:21px;
+  padding:0 5px; border-radius:999px; background:var(--selection-bg); color:var(--selection-ink);
+  border:2px solid var(--panel); font-size:12px; font-weight:700; line-height:17px; text-align:center}
+.filter-badge[hidden]{display:none}
+.filter-extension{margin-top:12px; padding-top:12px; border-top:1px solid var(--line)}
+.filter-extension[hidden]{display:none}
+.filters{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+.filters label{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted)}
+.filters .row2{grid-column:1/-1; display:grid; grid-template-columns:repeat(2,1fr); gap:12px}
+/* Between the selection strip and the sort bar: just Select all, then
+   the portfolio totals, in one slim row that scrolls away under the
+   sticky stack. The selected count / value and Move / Clear live in
+   the selection strip under the search bar, so they are not repeated
+   here. */
+.bulk{display:flex; flex-wrap:nowrap; gap:9px; align-items:center;
+  padding:7px 12px; margin-bottom:var(--sticky-stack-gap)}
+.list-totals{flex:1 1 auto; min-width:0; margin:0; color:var(--muted); font-size:13.5px}
+.list-totals strong{color:var(--ink); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600}
+.bulk label{display:inline-flex; flex:0 0 auto; align-items:center; gap:8px; min-height:36px; padding:0 6px; cursor:pointer; font-size:14px}
+input[type="checkbox"]{width:22px; height:22px; min-height:22px; accent-color:var(--check); flex:0 0 auto}
+.sel-value{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; color:var(--gold-text)!important}
+.sel-hidden{color:var(--faint); font-size:13px}
+/* Current-portfolio / selection strip, sticky directly under the
+   search bar on Portfolios and Catalogue, so the current portfolio
+   name stays in view however far down you are. It is one slim line;
+   on Portfolios, ticking cards drops the selected total and the
+   Move / Clear controls down as a panel under the strip, overlaying
+   the sort bar, so expanding it never pushes the cards — or the
+   checkbox just tapped — down the page. On Catalogue it stays the
+   one line, even if cards are still ticked on the Portfolios page.
+   The same element is moved between the two pages (placeSelectionBar)
+   and parked hidden on every other page, Scan included. */
+.selection-bar{position:sticky; z-index:14;
+  top:calc(var(--sticky-search-top) + var(--search-shell-height) + var(--sticky-stack-gap));
+  height:var(--selection-bar-height); display:flex; align-items:center;
+  padding:0 12px; margin:0 0 var(--sticky-stack-gap);
+  background:var(--panel2); border:1px solid var(--accent-border); border-radius:10px;
+  box-shadow:0 8px 20px var(--shadow)}
+.selection-bar[hidden]{display:none}
+/* Catalogue's search bar sits inside its panel with no margin under
+   it, so the strip brings its own gap above; the results below keep
+   their usual spacing. */
+body[data-page="catalogue"] .selection-bar{margin:var(--sticky-stack-gap) 0 0}
+/* The current portfolio on its one line, in the same white / black as
+   portfolio names elsewhere, so it is not mistaken for the Move
+   target, with the portfolio's total in a small jade pill
+   immediately beside the name. A long custom name ellipsises rather
+   than wrapping the strip taller or pushing the total out; the full
+   name and total are in the strip's title. */
+.sticky-current-list{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:8px;
+  font-size:13px; color:var(--muted)}
+.sticky-current-name{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+/* Phones shorten the label to "Current:" (see the mobile rules) so a
+   default portfolio name and its total both fit the one line. */
+.sticky-current-prefix-short{display:none}
+.sticky-current-list strong{color:var(--list-name)}
+.sticky-current-total{flex:0 0 auto; display:inline-flex; align-items:baseline;
+  padding:1px 8px; border-radius:999px; background:var(--green-bg-strong);
+  border:1px solid var(--green-border); color:var(--total-green);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:12.5px;
+  font-weight:600; line-height:1.35; white-space:nowrap}
+.selection-expanded{display:none}
+body[data-page="lists"].has-selection .selection-expanded{
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  position:absolute; top:calc(100% + var(--sticky-stack-gap)); left:0; right:0;
+  padding:9px 10px; background:var(--panel2);
+  border:1px solid var(--accent-border); border-radius:12px;
+  box-shadow:0 16px 36px var(--shadow)}
+.sticky-summary{flex:0 1 auto; min-width:0; font-size:13.5px; color:var(--muted)}
+.sticky-summary strong{color:var(--ink)}
+.selection-expanded select{width:auto; flex:1 1 220px; min-width:0;
+  min-height:38px; padding:6px 10px; font-size:14.5px}
+.selection-expanded select.needs-target{outline:3px solid var(--gold-text); outline-offset:1px}
+.selection-expanded button{flex:0 0 auto; min-height:38px; padding:7px 14px}
+/* Room at the foot of the page so neither the bottom page nav nor
+   the back-to-top button above it ever covers the last of the
+   content. */
+body[data-page="lists"] .wrap,
+body[data-page="catalogue"] .wrap,
+body[data-page="scan"] .wrap{padding-bottom:calc(var(--page-nav-offset) + 76px)}
+/* Back-to-top button, fixed at the bottom right on every page,
+   just above the bottom page nav, but only once you have scrolled
+   down a way (body.show-back-to-top, set in JS) — at the top of
+   the page it would do nothing. Its z-index keeps it under the
+   drawer, detail sheet and dialogs. */
+.back-to-top{position:fixed; right:calc(16px + env(safe-area-inset-right,0px)); z-index:18;
+  bottom:calc(var(--page-nav-offset) + 12px);
+  min-height:48px; padding:0 16px; display:none; align-items:center; gap:7px;
+  border-radius:999px; background:var(--selection-bg); border-color:var(--accent-border);
+  color:var(--selection-ink); font-weight:700; box-shadow:var(--selection-shadow),0 12px 28px var(--shadow);
+  transition:background .15s ease}
+body.show-back-to-top .back-to-top{display:inline-flex}
+/* On Scan the album bar sticks above the page nav, so back-to-top
+   sits above that instead of covering Reset scan / Add all. */
+body[data-page="scan"] .back-to-top{bottom:calc(var(--page-nav-offset) + 10px + var(--scan-album-bar-height) + 12px)}
+.back-to-top:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.back-to-top-arrow{font-size:17px; line-height:1}
+/* Portfolios cards are tiles, two per row at every width, with no PSA/TAG
+   prices on this page — graded prices live in the card detail sheet.
+   Sorting is one sticky segmented bar (Card / Qty / Total /
+   Market) above the tiles, sticking under the search bar and the
+   selection strip, so there are no price columns to line up under
+   headings at any window size. The headers are kept small — the
+   whole sticky stack has to earn its height at the top. */
+.head-row{position:sticky; z-index:10; display:grid;
+  top:calc(var(--sticky-search-top) + var(--search-shell-height) + var(--sticky-stack-gap) + var(--selection-bar-height) + var(--sticky-stack-gap));
+  grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+  background:var(--panel); border:1px solid var(--line); border-radius:11px;
+  padding:3px; margin-bottom:10px; box-shadow:0 8px 20px var(--shadow)}
+.sort-head{background:none; border:0; color:var(--muted); padding:4px; min-height:32px;
+  font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em;
+  display:inline-flex; gap:4px; align-items:center; justify-content:center;
+  text-align:center; white-space:nowrap; border-radius:8px}
+.sort-head:hover{color:var(--ink); background:var(--surface); border-color:transparent}
+.sort-head.active{background:var(--selection-bg); color:var(--selection-ink)}
+.sort-arrow{font-size:9px; line-height:1; opacity:.75}
+.pricing-note{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin:0 0 16px; max-width:92ch}
+.pricing-note h2{font-size:16px; margin:0 0 7px}
+.pricing-note p,.pricing-note li{color:var(--muted); font-size:14px}
+.pricing-note p{margin:0 0 7px}
+.pricing-note ul{margin:0; padding-left:20px; display:grid; gap:5px}
+.pricing-note strong{color:var(--ink)}
+.cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.cards .empty{grid-column:1/-1}
+/* Card tiles sit in the same surface family as the panels and
+   catalogue items, a shade apart from the page so each card still
+   reads as its own surface, with the theme's ink on top. On
+   wider screens the tile is horizontal — checkbox, thumbnail, then
+   name / set / badge with prices and the qty stepper along the
+   bottom; on phones it stacks with the card image on top. */
+.card-row{display:grid; grid-template-columns:30px 104px minmax(0,1fr); gap:12px;
+  align-items:stretch; cursor:pointer;
+  background:linear-gradient(180deg,var(--card-top),var(--card)); color:var(--ink);
+  border:1px solid var(--line); border-radius:14px; padding:14px}
+.card-row:hover{border-color:var(--accent-border)}
+.card-row label.sel{display:flex; align-items:flex-start; justify-content:center;
+  min-height:42px; padding-top:2px; cursor:pointer}
+.thumb-btn{background:none; border:0; padding:0; min-height:0; line-height:0;
+  border-radius:8px; align-self:start}
+.thumb-img{width:104px; height:auto; aspect-ratio:600/825; object-fit:contain; border-radius:8px; display:block; background:var(--surface-2)}
+.thumb-btn:hover .thumb-img{outline:2px solid var(--accent); outline-offset:1px}
+/* Last resort if a card image cannot load at any size: the card name
+   in the image box, not a blank. */
+.thumb-img.img-failed,.detail-img.img-failed{color:var(--muted); font-size:13px;
+  font-weight:600; text-align:center}
+.card-main{display:flex; flex-direction:column; min-width:0}
+.card-name{background:none; border:0; color:var(--ink); padding:2px 0; min-height:0;
+  text-align:left; font-size:17px; font-weight:700; line-height:1.25; align-self:flex-start}
+.card-name:hover{color:var(--gold-text); text-decoration:underline}
+.card-sub{color:var(--muted); font-size:13px; margin-top:3px}
+.card-main .badge{align-self:flex-start}
+/* Prices and qty share the tile's bottom edge, so tiles in a row line
+   up however many lines the name and set take above them. */
+.card-foot{margin-top:auto; padding-top:12px; display:flex; flex-wrap:wrap;
+  gap:10px 18px; align-items:flex-end; justify-content:space-between}
+.card-prices{display:flex; flex-wrap:wrap; gap:6px 22px}
+.card-price{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:15px;
+  font-weight:600; white-space:nowrap; min-width:0}
+.card-price small{display:block; color:var(--faint);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em;
+  margin-bottom:2px}
+/* Market reads yellow, matching the catalogue price; total
+   (qty x market) reads green in both themes, so the two amounts are
+   never confused. */
+.card-price.raw-price{color:var(--gold-text)}
+.card-price.total-price{color:var(--total-green)}
+/* Set symbol beside the set name. Most symbols are black on transparent,
+   so they sit on a light chip to stay readable in both themes. */
+.set-symbol{display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px;
+  padding:2px; margin-right:6px; vertical-align:-7px; background:#fdf6d8;
+  border:1px solid var(--card-line); border-radius:6px}
+.set-symbol img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+/* Flex, so a set line that wraps lines up with the set name, not under
+   the symbol. */
+.card-sub,.catalogue-sub,.detail-set{display:flex; align-items:center; gap:6px}
+.card-sub .set-symbol,.catalogue-sub .set-symbol,.detail-set .set-symbol{margin:0; flex:0 0 auto}
+.set-field{display:flex; gap:8px; align-items:center; position:relative; min-width:0}
+.set-field input,.set-field select{flex:1; min-width:0}
+.set-symbol-slot{display:none; margin:0; vertical-align:middle; flex:0 0 auto}
+.set-symbol-slot.has-symbol{display:inline-flex; width:42px; height:42px; padding:4px; border-radius:9px}
+/* Catalogue set suggestions carry the symbol too, which a native datalist
+   cannot show, so the set search uses this portfoliobox instead. */
+.set-suggestions{position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:15;
+  max-height:308px; overflow:auto; overscroll-behavior:contain; padding:6px;
+  background:var(--panel2); color:var(--ink); border:1px solid var(--card-line); border-radius:12px;
+  box-shadow:0 18px 42px var(--shadow)}
+.set-suggestions[hidden]{display:none}
+.set-suggestion{display:flex; align-items:center; gap:9px; width:100%; min-height:44px;
+  padding:6px 8px; background:transparent; border:0; border-radius:8px;
+  color:var(--card-ink); text-align:left; font-weight:600}
+.set-suggestion .set-symbol{margin:0; vertical-align:middle; flex:0 0 auto}
+.set-suggestion small{margin-left:auto; color:var(--faint); font-weight:600; white-space:nowrap}
+.set-suggestion:hover,.set-suggestion.active{background:var(--hover-bg)}
+.set-suggestion-empty{padding:10px 8px; color:var(--muted); font-weight:600}
+.cur-code{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:.7em; font-weight:600; letter-spacing:.03em; opacity:.68; margin-left:.12em; white-space:nowrap}
+/* Every N/A reads as muted grey, so missing prices recede behind real
+   ones on the panels, detail sheet and card tiles alike. */
+.na-text{color:var(--faint)}
+.net-pos{color:var(--green); font-weight:600}.net-neg{color:var(--red); font-weight:600}
+.badge{display:inline-block; margin-top:7px; padding:3px 9px; border:1px solid transparent; border-radius:999px; font-size:12px; font-weight:700; max-width:100%}
+.badge.green{background:var(--green-bg-strong); border-color:var(--green-border); color:var(--green-ink)}
+/* Condition chip on a tile: only when copies are mixed or played —
+   all-Near-Mint tiles show nothing, so they stay exactly as compact
+   as before. Amber, like the qty-0 badge, so it reads as "check
+   this" beside the teal first-green badge. The slot is display:
+   contents so the in-place qty update can swap the chip in and out
+   without a wrapper changing the tile layout. */
+.badge.condition-chip{background:var(--amber-bg); border-color:var(--amber-border); color:var(--banner-ink);
+  font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.condition-chip-slot{display:contents}
+/* Finish chip on a tile: only for non-default-finish copies (e.g.
+   Reverse Holofoil ×2), teal like the value signals it affects. */
+.badge.finish-chip{background:var(--green-bg-strong); border-color:var(--green-border); color:var(--green-ink);
+  font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-left:4px}
+/* Finish selector in the qty sheet (only when a card has >1 finish):
+   segmented like the Scan condition chooser, each segment naming the
+   finish and its Market price; steppers below edit the chosen finish. */
+.finish-selector{margin:0 0 12px}
+.finish-selector[hidden]{display:none!important}
+.finish-selector-label{display:block; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px}
+.finish-chooser{display:flex; flex-wrap:wrap; gap:4px; background:var(--panel2);
+  border:1px solid var(--line); border-radius:12px; padding:4px}
+.finish-chooser button{flex:1 1 auto; min-height:44px; padding:6px 10px; border:0; border-radius:8px;
+  background:transparent; color:var(--muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer}
+.finish-chooser button small{display:block; font-size:11.5px; font-weight:500; opacity:.85}
+.finish-chooser button:hover{color:var(--ink)}
+.finish-chooser button[aria-checked="true"]{background:var(--selection-bg);
+  color:var(--selection-ink); box-shadow:inset 0 0 0 1px var(--accent-border)}
+/* Card detail condition rows: one compact line per condition actually
+   owned (qty > 0), so an all-Near-Mint card shows its single NM row
+   and a mixed card shows e.g. NM + LP. Inside the portfolio header
+   they form the left column, under the portfolio name and left of
+   the Total; from Insight/Market, where there is no header, the same
+   rows keep their boxed spot under the Market chips. */
+.condition-breakdown{margin:0 0 16px; background:var(--surface); border:1px solid var(--line);
+  border-radius:12px; padding:11px 13px}
+.condition-breakdown:empty{display:none}
+.detail-conditions{flex:1 1 auto; min-width:0; text-align:left}
+.condition-breakdown-row{display:flex; flex-wrap:wrap; gap:1px 5px;
+  align-items:baseline; padding:2px 0; font-size:13.5px; line-height:1.35}
+.condition-breakdown-row .cond-name{color:var(--muted); min-width:0; white-space:nowrap}
+.condition-breakdown-row .cond-name strong{color:var(--ink)}
+.condition-breakdown-row .cond-each{color:var(--faint); white-space:nowrap}
+.condition-breakdown-row .cond-line{color:var(--total-green); font-weight:600; white-space:nowrap}
+/* Condition sheet (tap the qty on any stepper): five compact rows,
+   one per condition, each with its own - qty + and its adjusted
+   value. A dialog on desktop, a bottom sheet on phones (below). */
+.confirm-dialog.condition-dialog{width:min(480px,100%); max-height:92dvh; overflow:auto;
+  overscroll-behavior:contain}
+.condition-rows{display:grid; gap:8px; margin:0 0 12px}
+.condition-row{display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:9px 11px}
+.condition-row-main{min-width:0}
+.condition-row-main strong{color:var(--gold-text); font-size:15px}
+.condition-row-main span{color:var(--muted); font-size:13px}
+.condition-row-main small{display:block; color:var(--faint); font-size:12.5px; margin-top:2px}
+.condition-row-main small b{color:var(--total-green); font-weight:600}
+.condition-stepper{flex:0 0 auto; background:var(--panel2)}
+.condition-stepper button{width:40px; min-height:44px}
+.condition-qty{display:flex; align-items:center; justify-content:center; width:46px;
+  border-left:1px solid var(--line); border-right:1px solid var(--line);
+  background:var(--input-bg); color:var(--gold-text); font-size:16px; font-weight:600}
+.condition-sheet-total{display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;
+  justify-content:flex-end; border-top:1px solid var(--line);
+  padding-top:12px; margin-bottom:12px}
+.condition-sheet-value{font-size:13px; font-weight:600; color:var(--muted)}
+.condition-sheet-value b{color:var(--total-green); font-size:16px; margin-left:4px}
+.confirm-dialog p.condition-sheet-note{font-size:13px; color:var(--faint); margin:0 0 14px}
+@media (max-width:640px){
+  .confirm-backdrop.condition-backdrop{align-items:flex-end; padding:0;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .confirm-dialog.condition-dialog{width:100%; border-radius:20px 20px 0 0; border-bottom:0;
+    padding:14px 16px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  /* Compact type on phones: title, card line, condition labels,
+     prices, note and total all step down; the stepper buttons keep
+     their tap size. */
+  .confirm-dialog.condition-dialog h2{font-size:16px; margin-bottom:4px}
+  .confirm-dialog.condition-dialog p#qtyEditText{font-size:12.5px; line-height:1.35; margin-bottom:10px}
+  .condition-rows{gap:6px; margin-bottom:10px}
+  .condition-row{padding:7px 9px; gap:9px}
+  .condition-row-main strong{font-size:13px}
+  .condition-row-main span{font-size:11.5px}
+  .condition-row-main small{font-size:11px; margin-top:1px}
+  .condition-stepper button{width:38px; font-size:15px}
+  .condition-qty{width:40px; font-size:14px}
+  .condition-sheet-total{padding-top:10px; margin-bottom:10px}
+  .condition-sheet-value{font-size:12px}
+  .condition-sheet-value b{font-size:14px}
+  .confirm-dialog p.condition-sheet-note{font-size:11.5px; line-height:1.4; margin-bottom:10px}
+  .condition-dialog .confirm-actions button{min-height:44px; font-size:14px}
+}
+/* Segmented condition selector (Scan matches sheet, one per scan):
+   five equal segments, the chosen one in the selection gradient
+   like every other toggle. Sits directly under the sheet header. */
+.condition-chooser-wrap{margin:12px 0 0}
+.condition-chooser-wrap[hidden]{display:none!important}
+.condition-chooser-label{display:block; font-size:13px; font-weight:600;
+  color:var(--muted); margin-bottom:6px}
+.condition-chooser{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
+  background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:3px}
+.condition-chooser button{min-height:44px; padding:6px 2px; border:0; border-radius:8px;
+  background:transparent; color:var(--muted); font-weight:700}
+.condition-chooser button:hover{color:var(--ink)}
+.condition-chooser button[aria-checked="true"]{background:var(--selection-bg);
+  color:var(--selection-ink); box-shadow:var(--selection-shadow);
+  text-shadow:var(--selection-text-shadow)}
+.condition-chooser-note{font-size:13px; color:var(--faint); margin:7px 0 0}
+/* Portfolios pull-out sidebar, at every width: a yellow-and-black tab fixed to the left
+   edge opens a drawer with the portfolios, so they stay in reach however
+   far down the cards you have scrolled — on desktop as well as phones.
+   This drawer is the only place the portfolios live. The tab sits above the
+   sticky stack but below the detail sheet; the drawer and its backdrop
+   sit above everything else on the page. */
+.lists-tab{display:flex; align-items:center; justify-content:center; gap:2px;
+  position:fixed; left:0; top:38%; z-index:18; width:34px; min-height:138px; padding:12px 0;
+  writing-mode:vertical-rl; background:var(--selection-bg); color:var(--selection-ink); border-color:var(--accent-border);
+  border-left:0; border-radius:0 12px 12px 0; font-size:15px; font-weight:700; letter-spacing:.04em;
+  box-shadow:4px 6px 18px var(--shadow)}
+.lists-tab:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.drawer-backdrop{display:block; position:fixed; inset:0; z-index:23; background:rgba(0,0,0,.66);
+  opacity:0; pointer-events:none; transition:opacity .26s ease}
+.drawer-backdrop.open{opacity:1; pointer-events:auto}
+.lists-drawer{display:block; position:fixed; left:0; top:0; bottom:0; z-index:24;
+  width:min(320px,86vw); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  background:linear-gradient(180deg,var(--panel2),var(--bg2) 460px); border-right:1px solid var(--line-strong);
+  box-shadow:18px 0 50px var(--shadow);
+  padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) calc(16px + env(safe-area-inset-left,0px));
+  transform:translateX(-105%); visibility:hidden; transition:transform .28s cubic-bezier(.32,.72,.24,1),visibility 0s linear .28s}
+.lists-drawer.open{transform:translateX(0); visibility:visible; transition:transform .28s cubic-bezier(.32,.72,.24,1)}
+.lists-drawer.dragging{visibility:visible; transition:none}
+body.drawer-open{overflow:hidden}
+.drawer-head{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px}
+.drawer-head h2{font-size:20px; margin:0}
+.drawer-head-actions{display:flex; align-items:center; gap:8px; margin-left:auto}
+.edit-order-btn{min-height:48px; padding:0 13px; border-radius:999px;
+  background:transparent; color:var(--gold-text); border-color:var(--line-strong); font-size:14px; font-weight:700}
+.edit-order-btn:hover{background:var(--hover-bg); border-color:var(--accent-border)}
+.edit-order-btn[aria-pressed="true"]{background:var(--selection-bg); color:var(--selection-ink); border-color:var(--accent-border)}
+.edit-order-btn[aria-pressed="true"]:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.close-drawer{min-width:48px; min-height:48px; padding:0 14px; border-radius:999px;
+  background:var(--selection-bg); color:var(--selection-ink); border-color:var(--accent-border); font-size:18px; font-weight:700}
+.close-drawer:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.lists-drawer .lists{display:grid; flex-wrap:nowrap}
+.lists-drawer .lists li{flex:none}
+.lists-drawer .list-btn{min-height:56px; padding:9px 10px; font-size:16px;
+  flex-direction:row; align-items:center; justify-content:flex-start; gap:8px}
+/* The drawer picks one portfolio at a time and shows it with the
+   pressed background alone. */
+.list-btn-main{display:grid; gap:2px; flex:1 1 auto; min-width:0}
+.list-btn-main .list-name{color:var(--list-name); line-height:1.2; overflow-wrap:anywhere}
+.list-btn-main small{white-space:normal; font-size:11px}
+.drawer-status{color:var(--success-ink); font-size:13px; margin:10px 0 0; min-height:18px}
+/* Edit order mode: rename / delete step aside for a drag handle on the
+   right of each row, and tapping a portfolio no longer picks it (the
+   button is disabled, styled to look unchanged) until Done. The
+   handle owns its touch gestures (touch-action:none) so dragging a
+   row up or down never scrolls the drawer or swipes it shut. */
+.lists-drawer.editing-order .add-list{display:none}
+.lists-drawer.editing-order .list-btn:disabled{opacity:1; cursor:default}
+.drag-handle{flex:0 0 48px; width:48px; min-height:56px; padding:0; align-self:stretch;
+  display:flex; align-items:center; justify-content:center;
+  background:transparent; border-color:transparent; color:var(--gold-text);
+  font-size:22px; line-height:1; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none}
+.drag-handle:hover{background:var(--hover-bg); border-color:var(--accent-border)}
+.drag-handle:active{cursor:grabbing}
+.lists-drawer .lists li{position:relative}
+.lists-drawer .lists li.reorder-shift{transition:transform .18s ease}
+.lists-drawer .lists li.dragging-row{z-index:2}
+.lists-drawer .lists li.dragging-row .list-btn{background:var(--surface-2);
+  border-color:var(--gold-text); box-shadow:0 10px 24px var(--shadow)}
+.lists-drawer .lists li.dragging-row .drag-handle{background:var(--hover-bg); border-color:var(--accent-border)}
+.grab-handle{display:none}
+.close-label{display:none}
+.empty{background:var(--panel); border:1px dashed var(--line); border-radius:var(--radius); padding:28px 18px; text-align:center; color:var(--muted)}
+.more-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; color:var(--muted)}
+.pricing-note a{color:var(--gold-text)}
+.detail-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:20; display:none}
+.detail-backdrop.open{display:block}
+.detail{position:fixed; z-index:21; right:0; top:0; bottom:0; width:min(600px,100%); overflow:auto; color:var(--ink);
+  background:linear-gradient(180deg,var(--panel2),var(--bg2) 460px);
+  padding:22px 22px max(28px,env(safe-area-inset-bottom,0px)); box-shadow:-18px 0 50px var(--shadow); display:none}
+.detail.open{display:block}
+.detail-set{color:var(--gold-text); font-weight:700; letter-spacing:.06em; text-transform:uppercase; font-size:12px; margin:2px 52px 5px 0}
+.detail h2{font-size:28px; line-height:1.15; margin:0 44px 12px 0}
+.detail-meta{display:flex; flex-wrap:wrap; gap:7px; margin:0 0 16px}
+.meta-chip{display:inline-flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px; font-size:13px; font-weight:600;
+  background:var(--surface-2); border:1px solid var(--line-strong); color:var(--muted); max-width:100%; overflow-wrap:anywhere}
+.meta-chip b{color:var(--ink); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; overflow-wrap:anywhere}
+.meta-chip.raw-chip{background:var(--selection-bg); border-color:var(--accent-border); color:var(--selection-ink-soft)}
+.meta-chip.raw-chip b{color:var(--selection-ink)}
+.meta-chip.green-chip{background:var(--green-bg-strong); border-color:var(--green-border); color:var(--green-ink)}
+.meta-chip.green-chip b{color:var(--green-ink-strong)}
+.detail-img-wrap{text-align:center; margin:4px 0 8px; padding:20px 14px 16px; border-radius:18px;
+  background:linear-gradient(150deg,var(--detail-img-top),var(--panel) 68%); border:1px solid var(--line-strong)}
+.detail-img{width:min(330px,100%); height:auto; aspect-ratio:600/825; object-fit:contain; border-radius:14px; filter:drop-shadow(0 16px 28px rgba(0,0,0,.5))}
+.close-detail{position:absolute; top:14px; right:14px; width:44px; padding:0; background:var(--selection-bg); color:var(--selection-ink); border-color:var(--accent-border); font-size:20px}
+.close-detail:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.grade-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:10px 0 18px}
+.grade-cell{border:1px solid var(--line); background:var(--surface); border-radius:10px; padding:9px}
+.grade-cell span{display:block; color:var(--faint); font-size:12px; font-weight:700}
+.grade-cell b{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13px; font-weight:600; color:var(--ink)}
+.grade-cell.g-green{background:var(--green-bg-strong); border-color:var(--green-border)}
+.grade-cell.g-green span{color:var(--total-green)}.grade-cell.g-green b{color:var(--green-ink-strong)}
+.grade-cell.g-amber{background:var(--amber-bg); border-color:var(--amber-border)}
+.grade-cell.g-amber span{color:var(--amber)}.grade-cell.g-amber b{color:var(--amber-ink-strong)}
+.grade-cell.g-red{background:var(--red-bg-strong); border-color:var(--red-border)}
+.grade-cell.g-red span{color:var(--red-ink)}.grade-cell.g-red b{color:var(--red-ink-strong)}
+.grade-cell.g-na{background:var(--panel); border-style:dashed; opacity:.72}
+.grade-cell.g-na b{color:var(--faint)}
+.detail h3{margin:20px 0 4px; font-size:15px}
+.detail h3 .sec-tag{display:inline-block; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:700; letter-spacing:.02em}
+.sec-tag.psa-tag{background:var(--selection-bg); color:var(--selection-ink)}
+.sec-tag.tag-tag{background:var(--bg); color:var(--gold-text); border:1px solid var(--accent-border)}
+.sec-tag.net-tag{background:var(--ink); color:var(--inverse-ink)}
+.sec-tag.src-tag{background:var(--surface-2); color:var(--muted); border:1px solid var(--line-strong)}
+.colour-key{display:flex; flex-wrap:wrap; gap:6px 14px; margin:12px 2px 0; color:var(--muted); font-size:12.5px}
+.colour-key span{display:inline-flex; align-items:center; gap:6px}
+.colour-key i{width:11px; height:11px; border-radius:3px; display:inline-block}
+.key-green{background:var(--green-border)}.key-amber{background:#ffd400}.key-red{background:var(--red-border)}.key-na{background:#55554a}
+.nets{display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:8px; margin-top:10px}
+.warn{background:var(--amber-bg); color:var(--banner-ink); border:1px solid var(--amber-border); border-radius:10px; padding:12px 14px}
+.source{color:var(--muted); font-size:14px; overflow-wrap:anywhere}
+/* Raw-price history in the detail sheet. */
+.history{margin:18px 0 4px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--panel)}
+.history-head{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between}
+.history-head h3{margin:0}
+/* Graph range buttons sit under their graph, stretched to the
+   graph's width (the max-widths below match each chart's) with
+   every button the same width, so they space evenly across it. */
+.range-toggle{display:flex; width:100%; margin:10px auto 0; border:1px solid var(--line); border-radius:9px; overflow:hidden}
+.range-toggle button{flex:1 1 0; min-width:0; border:0; border-radius:0; background:var(--surface); color:var(--muted); padding:7px 4px; min-height:38px; font-size:12.5px; white-space:nowrap}
+.portfolio-graph .range-toggle{max-width:930px}
+.statistics-value-panel .range-toggle{max-width:930px}
+.market-index-panel .range-toggle{max-width:930px}
+.history .range-toggle{max-width:540px}
+.range-toggle button+button{border-left:1px solid var(--line)}
+.range-toggle button[aria-pressed="true"]{background:var(--selection-bg); color:var(--selection-ink)}
+.history-chart{max-width:540px; margin:6px auto 0}
+.history-chart svg{width:100%; height:auto; display:block}
+.history-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px}
+.history-stats div{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0}
+.history-stats span{display:block; color:var(--faint); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em}
+.history-stats b{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13px; font-weight:600; white-space:nowrap}
+/* The portfolio's total, in the same green as the Total
+   figures on the card tiles, on a green pill background so it pops
+   as the headline figure where it heads the Portfolios graph (in
+   place of a "Portfolio value" label) and the Statistics Value
+   panel. A smaller version of the pill sits beside the current
+   portfolio name in the sticky strip (see .sticky-current-total),
+   so the Portfolios header does not repeat the total under the
+   portfolio title, Catalogue names the current portfolio only in
+   that strip, and Scan shows neither. */
+.current-list-total{display:inline-flex; align-items:baseline; padding:5px 14px;
+  border-radius:999px; background:var(--green-bg-strong); border:1px solid var(--green-border);
+  color:var(--total-green); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:19px; font-weight:600; line-height:1.2; white-space:nowrap}
+.list-total-value{color:var(--total-green); font-weight:600}
+/* Daily % change beside the total heading the graph on the
+   Portfolios page: green when the portfolio is up on the day, red
+   when it is down. It is the history line's last day;
+   on the live site it would be today's snapshot against yesterday's,
+   updating once a day. */
+.daily-change{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13.5px; font-weight:600; white-space:nowrap}
+.daily-change.pos{color:var(--green)}
+.daily-change.neg{color:var(--red)}
+.daily-change.flat{color:var(--muted)}
+/* Sample portfolio value graph at the top of the Portfolios page,
+   headed by the portfolio name as a small heading over its
+   total (with the daily % change beside it) rather than a
+   "Portfolio value" label. The line is the portfolio's actual value
+   over time — price movement plus quantity changes, marked in
+   gold — one point per day, scaled to end at that total, with
+   11 prices down the y-axis on the left. Illustrative only; live
+   history starts at go-live, no backfill. */
+.portfolio-graph{margin:0 0 16px; padding:14px 16px; border:1px solid var(--line);
+  border-radius:var(--radius); background:var(--panel)}
+.portfolio-graph-head{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between}
+.portfolio-graph-title{min-width:0}
+.portfolio-graph-name{margin:0 0 7px; color:var(--list-name); font-size:16px; line-height:1.25; overflow-wrap:anywhere}
+.portfolio-graph-total{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px}
+.portfolio-graph-change{margin:8px 0 0; font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:15px; font-weight:600}
+.portfolio-graph-change.pos{color:var(--green)}
+.portfolio-graph-change.neg{color:var(--red)}
+.portfolio-graph-change.flat{color:var(--muted)}
+.portfolio-graph-change span{color:var(--muted); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:13.5px; font-weight:600}
+/* Collectr proportions: a wide, short plot (about 2.8:1, roughly
+   930px across on desktop — see graphGeometry for the two
+   viewBox sizes that keep the y-axis labels readable on phones). */
+.portfolio-graph-chart{max-width:930px; margin:4px auto 0}
+.portfolio-graph-chart svg{width:100%; height:auto; display:block; cursor:crosshair; touch-action:pan-y}
+.portfolio-graph-readout{min-height:20px; margin:6px 0 0; color:var(--muted); font-size:13px; text-align:center}
+.portfolio-graph-readout .jump-dot{display:inline-block; width:9px; height:9px; border-radius:50%;
+  background:var(--gold); border:1px solid var(--accent-border); vertical-align:-1px; margin-right:5px}
+.portfolio-graph-empty{color:var(--muted); margin:12px 0 2px}
+/* The same current-list context leads the card detail sheet, with this
+   card's qty in that portfolio right-aligned beside it as the same - qty +
+   stepper the Catalogue and Portfolios cards carry. Opened from
+   Statistics none of this header shows at all — the sheet starts at the
+   set icon and name, with only the close button above it — so a card
+   can't be added to or removed from a portfolio there. */
+.detail-current-list{margin:0 58px 16px 0; padding:12px 14px; border-radius:12px;
+  background:var(--surface-2); border:1px solid var(--line-strong)}
+/* Header top row: portfolio name left, qty stepper right, as before.
+   Header bottom row: the owned-condition lines left-aligned under
+   the portfolio name, with the Total block right-aligned beside
+   them on the same row. */
+.detail-current-list-top{display:flex; align-items:flex-start; justify-content:space-between; gap:14px}
+.detail-current-list-bottom{display:flex; align-items:flex-start; justify-content:space-between;
+  gap:14px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line)}
+.detail-current-list-main{min-width:0}
+.detail-current-list-main>span{display:block; color:var(--gold-text); font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase}
+.detail-current-list-main strong{display:block; color:var(--list-name); font-size:19px; line-height:1.25; overflow-wrap:anywhere}
+.detail-qty{flex:0 0 auto; margin-left:auto; text-align:right}
+.detail-qty>span{display:block; color:var(--gold-text); font-size:11px; font-weight:700;
+  letter-spacing:.07em; text-transform:uppercase; margin-bottom:5px}
+.detail-qty .qty-stepper{background:var(--panel2)}
+.detail-qty .qty-stepper button{width:40px; min-height:44px}
+.detail-qty .qty-stepper button:hover:not(:disabled){background:var(--hover-bg-strong)}
+.detail-qty .qty-stepper button.qty-stepper-value{width:52px}
+/* Total is the right-hand block of the header's bottom row, beside
+   the condition lines it sums: "Total" label then the amount, both
+   right-aligned. The amount is green, like the Total on the card
+   tiles, under its yellow label. On phones the label stacks above
+   the amount so the condition line keeps its one line. */
+.detail-total{flex:0 0 auto; margin-left:auto; padding-top:1px; display:flex; align-items:baseline;
+  justify-content:flex-end; gap:7px; white-space:nowrap; text-align:right}
+.detail-total>span{color:var(--gold-text); font-size:11px; font-weight:700;
+  letter-spacing:.07em; text-transform:uppercase}
+.detail-total b{color:var(--total-green); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:16px; font-weight:600; white-space:nowrap}
+/* Statistics page: portfolio statistics for any combination of
+   portfolios, chosen with one compact picker instead of a grid of
+   selectors, so the page layout stays the same however many
+   portfolios there are. The picker bar summarises the current
+   selection (the selected names sit under it, cut off with an
+   ellipsis when they run long; the full list stays in the title),
+   quick All / Clear buttons beside it keep the common cases one
+   tap away, and tapping the bar opens the picker sheet — search,
+   Select all / Clear, and a tappable row per portfolio, the yellow
+   pressed background marking the selected ones, no tick boxes.
+   Every figure below the picker recalculates for the selected
+   portfolios only, live as rows are tapped in the sheet. Zero
+   selected is allowed and shows nothing below the picker. The
+   picker itself sticks to the top of the viewport, together with
+   the row of statistic headers under it: those headers are a
+   selector, not jump links — tapping one swaps the single
+   statistic panel shown below for that statistic, in place,
+   instead of scrolling through every panel to reach it. The
+   first statistic is Value: a graph of the selected portfolios'
+   combined value over time, reusing the Portfolios page graph's
+   history line, range toggle and inspection readout. */
+.statistics-picker-row{display:flex; gap:8px; align-items:stretch}
+.statistics-picker-bar{flex:1 1 auto; min-width:0; display:flex; align-items:center; gap:12px;
+  min-height:60px; padding:9px 14px; background:var(--surface); text-align:left}
+.statistics-picker-bar:hover{background:var(--hover-bg)}
+.statistics-picker-main{flex:1 1 auto; min-width:0; display:grid; gap:2px}
+.statistics-picker-main strong{display:block; color:var(--list-name); font-size:15px; line-height:1.2;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.statistics-picker-main small{display:block; color:var(--muted); font-size:12px; font-weight:600;
+  line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.statistics-picker-choose{flex:0 0 auto; display:inline-flex; align-items:center; gap:3px;
+  color:var(--gold-text); font-size:13px; font-weight:700}
+.statistics-picker-choose .chev{font-size:19px; line-height:1}
+.statistics-picker-quick{flex:0 0 auto; padding:9px 14px; font-size:13px}
+.statistics-picker-quick[aria-pressed="true"]{background:var(--selection-bg); border-color:var(--accent-border); color:var(--selection-ink)}
+/* The picker sheet reuses the confirmation-dialog shell, widened,
+   with the portfolio rows scrolling inside it. */
+.scope-picker-dialog{width:min(540px,100%); display:flex; flex-direction:column;
+  max-height:92vh; max-height:min(680px,92dvh)}
+.scope-picker-search{margin:2px 0 10px}
+.scope-picker-tools{display:flex; align-items:center; gap:8px; margin-bottom:10px}
+.scope-picker-count{flex:1 1 auto; min-width:0; color:var(--muted); font-size:13px; font-weight:600}
+.scope-picker-tools button{flex:0 0 auto; min-height:40px; padding:7px 12px; font-size:13px}
+.scope-picker-list{display:grid; gap:6px; overflow-y:auto; min-height:0; padding-right:2px}
+.scope-picker-row-btn{display:flex; align-items:center; gap:12px; width:100%;
+  min-height:54px; padding:8px 12px; background:var(--surface); text-align:left}
+.scope-picker-row-btn:hover{background:var(--hover-bg)}
+.scope-picker-row-main{flex:1 1 auto; min-width:0; display:grid; gap:1px}
+.scope-picker-row-main strong{display:block; color:var(--list-name); font-size:14.5px;
+  line-height:1.25; overflow-wrap:anywhere}
+.scope-picker-row-main small{display:block; color:var(--muted); font-size:12px; font-weight:600; line-height:1.3}
+.scope-picker-check{flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+  border:2px solid var(--line-strong); display:inline-flex; align-items:center;
+  justify-content:center; font-size:15px; font-weight:700; color:transparent}
+.scope-picker-row-btn[aria-pressed="true"]{background:var(--selection-bg); border-color:var(--accent-border)}
+.scope-picker-row-btn[aria-pressed="true"] strong{color:var(--selection-ink)}
+.scope-picker-row-btn[aria-pressed="true"] small{color:var(--selection-ink-soft)}
+.scope-picker-row-btn[aria-pressed="true"] .scope-picker-check{
+  border-color:var(--selection-ink); background:var(--accent-ink); color:var(--gold)}
+.scope-picker-empty{color:var(--muted); margin:6px 2px}
+.scope-picker-actions{display:flex; gap:9px; margin-top:14px}
+.scope-picker-actions button{flex:1 1 auto; min-height:48px}
+/* One statistic at a time: the selected panel takes the full
+   width below the sticky bar, whichever statistic it is. */
+.statistics-grid{display:grid; grid-template-columns:minmax(0,1fr); gap:16px; align-items:start}
+.statistics-grid .panel{margin-bottom:0}
+.statistics-empty{color:var(--muted); margin:0}
+.statistics-subhead{margin-top:20px!important}
+/* Value, the first statistic: the selected portfolios' combined
+   value as a graph, headed by that total (with the daily % change
+   beside it), with the same range toggle as the Portfolios page
+   graph under the chart. The chart itself reuses
+   .portfolio-graph-chart, widened for the full-width statistic
+   panel. */
+.statistics-value-total{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px}
+.statistics-value-chart{max-width:930px}
+/* The portfolio picker and the statistic selector stick to the
+   top together, in one bar styled like the page nav: the picker
+   row first, then the statistic headers, so the portfolio
+   selection can be changed and the statistic swapped however far
+   down the page you are. The picker lives in this bar rather
+   than in the scope panel above it, because a sticky element can
+   only travel within its parent — inside that short panel it
+   would scroll away with it. The headers wrap rather than
+   scroll sideways on wider screens; on phones they shrink to a
+   single row (see the phone rules). */
+.statistics-sticky{position:sticky; top:8px; z-index:15; display:grid; gap:6px;
+  padding:6px; margin:0 0 14px; background:var(--panel);
+  border:1px solid var(--line-strong); border-radius:14px; box-shadow:0 12px 28px var(--shadow)}
+.statistics-stat-selector{display:flex; flex-wrap:wrap; gap:6px}
+.statistics-stat-selector button{flex:1 1 auto; min-height:40px; padding:7px 10px;
+  border-color:transparent; background:transparent; color:var(--muted);
+  font-size:13px; white-space:nowrap}
+.statistics-stat-selector button:hover{color:var(--ink); background:var(--surface)}
+.statistics-stat-selector button.active{background:var(--selection-bg); color:var(--selection-ink)}
+.statistics-stat-selector .stat-short{display:none}
+.metric-rows{display:grid; gap:0}
+.metric-row{display:flex; justify-content:space-between; gap:16px; padding:9px 0; border-top:1px solid var(--line)}
+.metric-row:first-child{border-top:0; padding-top:0}
+.metric-row span{color:var(--muted)}
+.metric-row b{text-align:right; font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; overflow-wrap:anywhere}
+.bar-row{padding:10px 0; border-top:1px solid var(--line)}
+.bar-row:first-of-type{border-top:0; padding-top:0}
+.bar-head{display:flex; justify-content:space-between; gap:14px; align-items:baseline}
+.bar-head strong{overflow-wrap:anywhere}
+.bar-head span{color:var(--muted); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:12.5px; text-align:right; white-space:nowrap}
+.bar-track{height:9px; margin-top:7px; border-radius:999px; background:var(--surface-2); overflow:hidden}
+.bar-fill{height:100%; min-width:2px; border-radius:999px; background:var(--gold)}
+.bar-fill.pale{background:var(--bar-pale)} .bar-fill.green{background:var(--green-border)} .bar-fill.white{background:var(--ink)}
+.bar-sub{color:var(--faint); font-size:13px; margin-top:5px}
+.list-stat-head strong{color:var(--list-name); overflow-wrap:anywhere}
+/* Portfolio comparison: the yellow bar is the portfolio's share
+   of the total market value, so its Market Value line sits
+   directly under the bar as the bar's caption — tight to the
+   bar, marked with a miniature of the yellow fill, value in the
+   same gold as Market prices elsewhere. The remaining
+   statistics follow below with a wider gap, one per line, each
+   reading "Label - value" in a single left-aligned run, without
+   a hairline between every line — the bar-row hairline already
+   separates one portfolio from the next. */
+.list-market-value{margin-top:6px; font-size:13.5px}
+.list-market-value .market-swatch{display:inline-block; width:18px; height:9px;
+  border-radius:999px; background:var(--gold); margin-right:7px; vertical-align:-1px}
+.list-market-value>span{color:var(--muted)}
+.list-market-value b{color:var(--gold-text); font-weight:600; overflow-wrap:anywhere}
+.list-market-value b .share{color:var(--faint); font-weight:400; white-space:nowrap}
+.list-stat-lines{display:grid; gap:3px; margin-top:12px; font-size:13.5px}
+.list-stat-lines>div>span{color:var(--muted)}
+.list-stat-lines b{font-weight:600; overflow-wrap:anywhere}
+/* The Top Holding value taps through to that card's detail, like
+   the Top holdings rows: an inline button in the same bold ink as
+   the other values, the card name underlined in gold so it reads
+   as tappable on touch screens too, gold on hover like the card
+   names on the tiles. */
+.list-stat-lines .top-holding-link{background:none; border:0; padding:2px 0;
+  min-height:0; color:var(--ink); font-weight:600; text-align:left;
+  overflow-wrap:anywhere}
+.list-stat-lines .top-holding-link .top-holding-name{
+  text-decoration:underline; text-decoration-color:var(--gold-text);
+  text-decoration-thickness:1px; text-underline-offset:3px}
+.list-stat-lines .top-holding-link:hover{color:var(--gold-text)}
+.top-card{display:grid; grid-template-columns:28px 42px minmax(0,1fr) auto; gap:10px; align-items:center;
+  width:100%; padding:8px 0; background:transparent; border:0; border-top:1px solid var(--line);
+  border-radius:0; color:var(--ink); text-align:left}
+.top-card:first-of-type{border-top:0; padding-top:0}
+.top-card:hover{border-color:var(--line)}
+.top-card .rank{color:var(--gold-text); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; text-align:center}
+.top-card img{width:42px; height:auto; aspect-ratio:600/825; object-fit:contain; border-radius:4px; background:var(--surface-2)}
+.top-card strong{display:block; line-height:1.25; overflow-wrap:anywhere}
+.top-card small{display:block; color:var(--muted); font-weight:600; margin-top:2px}
+/* Per-card market price, in the same yellow as Market on the card
+   tiles; the holding total at right stays green. */
+.top-card .top-market b{color:var(--gold-text);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; white-space:nowrap}
+.top-card .holding{text-align:right; color:var(--total-green); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13px; font-weight:600; white-space:nowrap}
+.top-card .holding small{font-family:Blinker,sans-serif}
+/* The card's % change over the last 7 days, beside its Market
+   price — the arrow and % green (jade) when the card is up over
+   the week, red when it is down, the same colours as the daily %
+   beside the portfolio total; the "7d" label itself stays muted
+   (see .change-period below). */
+.top-card .holding-change{margin-left:6px; white-space:nowrap;
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:12.5px; font-weight:600}
+.top-card .holding-change.pos{color:var(--green)}
+.top-card .holding-change.neg{color:var(--red)}
+.top-card .holding-change.flat{color:var(--muted)}
+/* The "1d" / "7d" period label on a % change line: muted, never
+   the green/red the arrow and % beside it carry. */
+.top-card .change-period{color:var(--muted)}
+/* Market Movers statistic rows reuse .top-card (rank, thumbnail, name,
+   Market price); the % changes sit at the right where Top holdings
+   puts the holding total — the 1d change the rows are ranked by,
+   with the 7d change under it at the same text size, each arrow
+   and % coloured by its own direction: green (jade) when up, red
+   when down; the "1d" / "7d" labels stay muted. */
+.top-card .change-pcts{text-align:right; white-space:nowrap}
+.top-card .change-pct,.top-card .change-pct-7d{display:block;
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:15px; font-weight:600}
+.top-card .change-pct-7d{margin-top:2px}
+.top-card .change-pct.pos,.top-card .change-pct-7d.pos{color:var(--green)}
+.top-card .change-pct.neg,.top-card .change-pct-7d.neg{color:var(--red)}
+.top-card .change-pct.flat,.top-card .change-pct-7d.flat{color:var(--muted)}
+/* Market Movers splits the panel in two: positive changes (Biggest
+   Increases) on the left half, negative changes (Biggest
+   Decreases) on the right, side by side at every width, divided
+   by a hairline. */
+.change-columns{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start}
+/* Rank + thumbnail wrapper: dissolved on wider screens so rank
+   and thumbnail keep their own grid columns in the row; on
+   phones it becomes the thumbnail box the rank badges onto. */
+.change-thumb{display:contents}
+.change-column{min-width:0; padding-right:28px}
+.change-column+.change-column{border-left:1px solid var(--line); padding-right:0; padding-left:28px}
+.change-column h2.pos,.change-column h3.pos{color:var(--green)}
+.change-column h2.neg,.change-column h3.neg{color:var(--red)}
+.change-column h3{font-size:17px; margin:0 0 10px}
+.set-stat{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line)}
+.set-stat:first-of-type{border-top:0; padding-top:0}
+.set-stat .set-symbol{margin:0; flex:0 0 auto}
+.set-stat div{min-width:0; flex:1}
+.set-stat strong{display:block; overflow-wrap:anywhere}
+.set-stat small{color:var(--muted)}
+.set-stat b{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13px; font-weight:600; text-align:right; white-space:nowrap}
+/* Market page (Market Pulse): the market as a whole, separate from
+   Insight's portfolio statistics — a headline index graph with its
+   1d / 7d / 30d / 90d / 1Y changes, market breadth, Singles vs
+   Sealed index cards, hottest and coldest sets, market-wide movers
+   and the selected portfolios against the market. Panels stack
+   full width; the paired sections sit side by side and reflow to
+   one column on phones where two would squeeze the names. */
+.market-index-head{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:flex-start; justify-content:space-between}
+.market-index-level{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; margin-top:2px}
+.market-index-level b{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:30px; font-weight:600; line-height:1.1}
+.market-method{color:var(--muted); font-size:13px; margin:6px 0 0}
+.market-change-chips{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:14px}
+.market-change-chip{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0; text-align:center}
+.market-change-chip span{display:block; color:var(--faint); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em}
+.market-change-chip b{display:block; margin-top:2px; font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:14.5px; font-weight:600; white-space:nowrap}
+.market-change-chip b.pos,.market-pct.pos{color:var(--green)}
+.market-change-chip b.neg,.market-pct.neg{color:var(--red)}
+.market-change-chip b.flat,.market-pct.flat{color:var(--muted)}
+.market-chart{max-width:930px}
+.breadth-row{margin-top:14px}
+.breadth-row:first-of-type{margin-top:4px}
+.breadth-label{display:flex; justify-content:space-between; gap:12px; align-items:baseline; font-weight:700}
+.breadth-label small{color:var(--muted); font-weight:600}
+.breadth-bar{display:flex; height:18px; margin-top:7px; border-radius:999px; overflow:hidden; background:var(--surface-2)}
+.breadth-bar i{display:block; height:100%; min-width:0}
+.breadth-up{background:var(--green-border)}
+.breadth-flat{background:var(--surface-3)}
+.breadth-down{background:var(--red-border)}
+.breadth-legend{display:flex; flex-wrap:wrap; gap:5px 16px; margin-top:7px; color:var(--muted); font-size:13px}
+.breadth-legend span{display:inline-flex; align-items:center; gap:6px; white-space:nowrap}
+.breadth-legend i{width:10px; height:10px; border-radius:3px; display:inline-block; flex:0 0 auto}
+.breadth-legend b{color:var(--ink); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600}
+.market-index-cards{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.market-index-card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; min-width:0}
+.market-index-card h3{margin:0; font-size:15px}
+.market-index-card .market-index-level b{font-size:24px}
+.market-index-rows{display:grid; gap:5px; margin-top:12px}
+.market-index-rows>div{display:flex; justify-content:space-between; gap:10px; font-size:13.5px}
+.market-index-rows span{color:var(--muted); font-weight:600}
+.market-pct{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; white-space:nowrap}
+.market-set-columns{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 36px; align-items:start}
+.market-set-column h3{margin:0 0 6px; font-size:16px}
+.market-set-column h3.pos{color:var(--green)}
+.market-set-column h3.neg{color:var(--red)}
+.market-set-row{display:flex; align-items:center; gap:9px; width:100%; min-height:48px;
+  padding:8px 6px; background:transparent; border:0; border-top:1px solid var(--line);
+  border-radius:0; color:var(--ink); text-align:left}
+.market-set-row:first-of-type{border-top:0}
+.market-set-row:hover{background:var(--hover-bg); border-color:var(--line)}
+.market-set-row .set-symbol{margin:0; flex:0 0 auto}
+.market-set-main{flex:1 1 auto; min-width:0}
+.market-set-main strong{display:block; line-height:1.25; overflow-wrap:anywhere}
+.market-set-main small{display:block; color:var(--muted); font-weight:600; margin-top:1px}
+.market-set-row .market-pct{font-size:15px}
+/* Market-wide mover rows reuse the Market Movers row; the right
+   side carries the 7d % with the $ change under it. */
+.top-card .market-mover-amount{display:block; margin-top:2px;
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:13px; font-weight:600}
+.top-card .market-mover-amount.pos{color:var(--green)}
+.top-card .market-mover-amount.neg{color:var(--red)}
+.top-card .market-mover-amount.flat{color:var(--muted)}
+.market-vs-rows{display:grid; gap:0; margin-top:6px}
+.market-vs-row{display:grid; grid-template-columns:52px repeat(3,minmax(0,1fr)); gap:10px;
+  align-items:baseline; padding:10px 0; border-top:1px solid var(--line)}
+.market-vs-row:first-child{border-top:0}
+.market-vs-period{font-weight:700; color:var(--muted)}
+.market-vs-cell{min-width:0}
+.market-vs-cell span{display:block; color:var(--faint); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em}
+.market-vs-cell b{display:block; margin-top:1px; font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:15px; font-weight:600; white-space:nowrap}
+.market-vs-verdict{color:var(--muted); font-size:14px; margin:10px 0 0}
+.market-vs-verdict strong{color:var(--ink)}
+@media (max-width:640px){
+  .market-index-level b{font-size:26px}
+  .market-change-chips{gap:5px}
+  .market-change-chip{padding:7px 2px}
+  .market-change-chip b{font-size:12.5px}
+  .market-index-card{padding:12px}
+  .market-index-card .market-index-level b{font-size:21px}
+  /* Hottest / coldest stack on phones so set names keep the full
+     width; the movers keep the two-column Market Movers layout. */
+  .market-set-columns{grid-template-columns:minmax(0,1fr); gap:18px}
+  .market-vs-row{grid-template-columns:40px repeat(3,minmax(0,1fr)); gap:7px}
+  .market-vs-cell b{font-size:13.5px}
+}
+@media (max-width:640px){
+  /* The picker bar keeps its summary on one line each and truncates;
+     the quick All / Clear buttons tighten so the bar keeps the room. */
+  .statistics-picker-bar{padding:9px 12px}
+  .statistics-picker-quick{padding:9px 11px}
+  /* Just the chevron on phones, so the summary keeps the room. */
+  .statistics-picker-choose .choose-label{display:none}
+  /* All five statistic headers on one row on phones: short names,
+     type scaled to the viewport width, and tight padding / gaps,
+     so the selector never wraps to a second row. */
+  .statistics-stat-selector{flex-wrap:nowrap; gap:3px}
+  .statistics-stat-selector button{flex:1 1 auto; min-width:0; min-height:38px;
+    padding:6px 2px; font-size:clamp(10px,3.2vw,12.5px); letter-spacing:-.02em}
+  .statistics-stat-selector .stat-full{display:none}
+  .statistics-stat-selector .stat-short{display:inline}
+  .bar-head{gap:10px}
+  .bar-head strong{font-size:15px}
+  .bar-head span{font-size:11.5px}
+  /* Market Movers stays two columns on phones — Increases left,
+     Decreases right — but each column is only ~150px, so the
+     rows compact hard: the rank becomes a badge on the
+     thumbnail (no rank column eating text width), name and
+     set clamp to two lines instead of breaking word by word
+     (or mid-word), the "Market" word drops — the yellow
+     price speaks for itself — and the % changes sit under
+     the price, aligned with the text: 1d first, 7d under it.
+     The two sections
+     dissolve (display:contents) into the one grid, dense
+     flow backfilling the right column, so rank N on the left
+     shares a row — and a height — with rank N on the right:
+     hairlines line up across the divider instead of each
+     column ragging down at its own pace. */
+  .change-panel{padding:14px 12px}
+  .change-columns{grid-auto-flow:dense}
+  .change-column{display:contents}
+  .change-column>*{min-width:0}
+  .change-column:first-child>*{grid-column:1; padding-right:10px}
+  .change-column:last-child>*{grid-column:2; border-left:1px solid var(--line); padding-left:10px}
+  .change-column h2,.change-column h3{font-size:15px; margin-bottom:4px}
+  .change-column .statistics-empty{padding-top:8px; font-size:13px}
+  /* .top-card.change-card, not .change-card alone: a later
+     phone rule re-grids .top-card for Top holdings and would
+     otherwise win on source order. */
+  .top-card.change-card{grid-template-columns:40px minmax(0,1fr); gap:2px 8px; padding:10px 0; align-items:start}
+  .change-card:first-of-type{padding-top:6px}
+  .change-thumb{display:block; position:relative; width:40px}
+  .change-card .change-thumb img{width:40px; display:block}
+  .change-card .rank{position:absolute; top:-5px; left:-5px; z-index:1;
+    display:flex; align-items:center; justify-content:center;
+    width:17px; height:17px; border-radius:50%;
+    background:var(--selection-bg); color:var(--selection-ink);
+    border:1.5px solid var(--panel); font-size:10.5px; line-height:1}
+  .change-main{min-width:0}
+  .change-card strong{font-size:13.5px; line-height:1.2; overflow-wrap:normal;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .change-card .change-set{font-size:11px; line-height:1.3; overflow-wrap:normal;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .change-card .top-market{margin-top:5px}
+  .change-card .market-word{display:none}
+  .change-card .top-market b{font-size:13px}
+  .change-card .change-pcts{grid-column:2; text-align:left; margin-top:1px}
+  .change-card .change-pct,.change-card .change-pct-7d{font-size:14.5px}
+}
+
+/* Sample catalogue search on its own page: the same two-cards-per-row
+   tiles as the Portfolios page, at every width, reusing the .card-row /
+   .card-main / .card-foot tile styles — the only difference is there
+   is no select-checkbox column, so the thumbnail leads the tile. */
+/* Catalogue filters each search their own field and combine (AND):
+   the sticky bar searches the card name, and the gear extension holds
+   set, number, rarity and the market range. */
+.catalogue-controls{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.catalogue-controls label{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted); min-width:0}
+/* Set takes two of the three columns in the gear extension, so number,
+   rarity and the market range line up under it in two even rows. */
+.catalogue-controls .catalogue-set-wide{grid-column:span 2}
+/* No current-list dropdown here: the portfolio is picked from the Portfolios
+   drawer, same as the Portfolios page, so Clear filters sits on its own. */
+.catalogue-actions{display:flex; flex-wrap:wrap; gap:12px; align-items:end; justify-content:flex-end; margin-top:12px}
+.catalogue-actions button{flex:0 0 auto}
+.catalogue-results{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px}
+.catalogue-results .empty{grid-column:1/-1}
+.catalogue-item{grid-template-columns:104px minmax(0,1fr)}
+/* Name / set line on the Scan page's suggested matches, which keep the
+   compact row layout rather than the tile. */
+.catalogue-name{display:block; background:none; border:0; color:var(--ink); padding:2px 0; min-height:32px;
+  text-align:left; font-weight:700; line-height:1.25}
+.catalogue-name:hover{color:var(--gold-text); text-decoration:underline}
+.catalogue-sub{color:var(--muted); font-size:13px}
+/* Quantity stepper in place of the old Add button: - qty +, where the
+   number is how many of that card are already in the current portfolio.
+   The qty itself is a button between - and +: tap it and a pop-up asks
+   for the new qty, applied only when Confirm is tapped there (a phone
+   keypad has no Enter key, so nothing applies half-typed); - and +
+   still step one at a time. Its slightly different background marks
+   it as the tappable part. */
+.qty-stepper{display:inline-flex; align-items:stretch; border:1px solid var(--line);
+  border-radius:10px; overflow:hidden; background:var(--panel)}
+.qty-stepper button{width:40px; min-height:42px; padding:6px 0; border:0; border-radius:0;
+  background:transparent; font-size:20px; line-height:1}
+.qty-stepper button:hover:not(:disabled){background:var(--surface-2); color:var(--gold-text)}
+.qty-stepper button:disabled{opacity:.35; cursor:default}
+.qty-stepper button:focus-visible{outline-offset:-3px}
+.qty-stepper button.qty-stepper-value{width:52px; min-width:0; padding:0 2px;
+  border-left:1px solid var(--line); border-right:1px solid var(--line);
+  background:var(--input-bg); text-align:center; cursor:pointer;
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:16px; font-weight:600; color:var(--gold-text)}
+.qty-stepper button.qty-stepper-value:hover{background:var(--hover-bg)}
+.qty-stepper button.qty-stepper-value:focus-visible{background:var(--hover-bg)}
+/* The same - qty + stepper on Portfolios tiles, styled exactly like the
+   catalogue and detail steppers. */
+.card-qty{display:flex; align-items:center; min-width:0}
+.card-qty .qty-stepper button{width:36px; min-height:44px}
+.card-qty .qty-stepper button.qty-stepper-value{width:48px}
+.catalogue-count{color:var(--faint); font-size:13px; margin:10px 0 0}
+.catalogue-status{color:var(--success-ink); font-size:14px; margin:10px 0 0; min-height:20px}
+/* Catalogue set gallery: with no search or filter filled in, the
+   Catalogue opens on the sets themselves — each set's logo graphic
+   (the expansion wordmark, downloaded locally as
+   logo_url from the catalogue API) in release order,
+   newest first. Tapping a set opens that set's cards under a header
+   carrying the same logo; searching by name instead goes straight to
+   matching cards across every set. Logos sit on a plate a shade apart
+   from the tile — charcoal in the dark theme, the same cream as the
+   set-symbol chips in the light theme — so wordmarks with black or
+   white lettering stay readable in both. */
+.catalogue-results.set-gallery{grid-template-columns:repeat(auto-fill,minmax(238px,1fr))}
+.set-gallery-head{grid-column:1/-1; display:flex; align-items:baseline;
+  justify-content:space-between; gap:12px; margin:2px 2px 0}
+.set-gallery-head h2{font-size:19px; margin:0}
+.set-gallery-head span{color:var(--faint); font-size:13px; font-weight:600; white-space:nowrap}
+.set-tile{display:flex; flex-direction:column; align-items:stretch; text-align:left;
+  background:linear-gradient(180deg,var(--card-top),var(--card)); color:var(--ink);
+  border:1px solid var(--line); border-radius:14px; padding:12px; min-height:0}
+.set-tile:hover{border-color:var(--accent-border)}
+.set-tile-logo{display:flex; align-items:center; justify-content:center; height:104px;
+  padding:10px 12px; border-radius:10px; background:#23231d;
+  border:1px solid var(--card-line)}
+html[data-theme="light"] .set-tile-logo{background:#fdf6d8}
+.set-tile-logo img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+.set-tile-name{margin-top:11px; font-size:16px; font-weight:700; line-height:1.25}
+.set-tile-meta{margin-top:3px; color:var(--muted); font-size:13px}
+.set-tile-count{margin-top:2px; color:var(--ink); font-size:13px; font-weight:600}
+.set-tile-value{margin-top:2px; color:var(--muted); font-size:13px; font-weight:600}
+.set-tile-value b{color:var(--total-green); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-weight:600; white-space:nowrap}
+/* Back to the gallery, in its own slim row between the
+   current-portfolio strip and the set header: sticky directly under
+   the strip (the same slot the Portfolios sort bar sticks in), so
+   ← All sets stays in reach however far down a set's cards you are,
+   while the logo header below it scrolls away like the cards do. */
+.catalogue-set-back-bar{position:sticky; z-index:13;
+  top:calc(var(--sticky-search-top) + var(--search-shell-height) + var(--sticky-stack-gap) + var(--selection-bar-height) + var(--sticky-stack-gap));
+  display:flex; margin-top:var(--sticky-stack-gap)}
+.catalogue-set-back-bar[hidden]{display:none}
+.catalogue-set-back{min-height:40px; padding:7px 13px; font-size:14px;
+  box-shadow:0 8px 20px var(--shadow)}
+/* The set header above a set's cards: the logo, name and release
+   line. It scrolls away under the sticky search bar,
+   current-portfolio strip and ← All sets row like the cards do. */
+.catalogue-set-head{margin-top:12px; padding:14px;
+  background:linear-gradient(180deg,var(--card-top),var(--card));
+  border:1px solid var(--line); border-radius:14px}
+.catalogue-set-head[hidden]{display:none}
+.catalogue-set-head-main{display:flex; align-items:center; gap:18px; flex-wrap:wrap}
+.catalogue-set-head-logo{display:flex; align-items:center; justify-content:center;
+  flex:0 1 400px; min-width:min(400px,100%); height:118px; padding:12px 16px;
+  border-radius:10px; background:#23231d; border:1px solid var(--card-line)}
+html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
+.catalogue-set-head-logo img{max-width:100%; max-height:100%; object-fit:contain; display:block}
+.catalogue-set-head-text{min-width:0}
+.catalogue-set-head-text h2{display:flex; align-items:center; gap:8px;
+  font-size:24px; margin:0; line-height:1.2}
+.catalogue-set-head-text h2 .set-symbol{margin:0; width:30px; height:30px; border-radius:8px}
+.catalogue-set-head-meta{margin:6px 0 0; color:var(--muted); font-size:14px}
+.catalogue-set-head-meta strong{color:var(--ink)}
+.catalogue-set-head-value{margin:3px 0 0; color:var(--muted); font-size:14px}
+.catalogue-set-head-value b{color:var(--total-green);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; white-space:nowrap}
+/* An x at the right end of every input bar clears that one input. The
+   wrapper is added by initClearButtons() around each text / search /
+   number input, except the condition sheet's total box, which
+   has no x; selects keep their own dropdown arrow. */
+.input-clear-wrap{position:relative; display:block; min-width:0}
+.set-field .input-clear-wrap,.add-list .input-clear-wrap{flex:1 1 auto}
+.input-clear-wrap input{padding-right:46px}
+.input-clear-wrap input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none; appearance:none}
+.input-clear-wrap input[type="number"]{-moz-appearance:textfield; appearance:textfield}
+.input-clear-wrap input[type="number"]::-webkit-outer-spin-button,
+.input-clear-wrap input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.input-clear-btn{position:absolute; right:5px; top:50%; transform:translateY(-50%);
+  width:34px; min-height:34px; padding:0; border:0; border-radius:999px;
+  background:var(--surface-3); color:var(--muted); font-size:18px; line-height:1; font-weight:600}
+.input-clear-btn:hover{background:var(--selection-bg); color:var(--selection-ink); border-color:transparent}
+.input-clear-btn:focus-visible{outline-offset:1px}
+/* A card stepped down to qty 0 on the Portfolios page stays on screen (faded,
+   dashed edge) until the portfolio or page changes, so + can undo a mistaken
+   tap straight away. It is in no list meanwhile, so totals exclude it. */
+.card-row.zero-kept{background:var(--amber-bg); outline:2px dashed var(--gold); outline-offset:-2px}
+.card-row.zero-kept .thumb-img,.card-row.zero-kept .card-main{opacity:.72}
+.badge.zero-badge{background:var(--amber-bg); border-color:var(--amber-border); color:var(--banner-ink)}
+/* Scan page: album-style multi-scan. Photos are taken in the phone's
+   browser and never leave it; each one appends an entry to the album
+   slider in the sticky bar and the stage resets for the next card.
+   Until the full catalogue index exists the matches are suggestions.
+   The camera panel is the whole page above the album bar; a scan's
+   matches pull up over it (bottom sheet on phones, right-side
+   drawer on wider screens) when its album thumbnail is tapped. */
+/* Sticky album bar at the bottom of the Scan page, under the camera
+   panel in the page flow and stuck just above the bottom page nav:
+   every scan lands in the album slider on the left (best-match
+   thumbnail, market price under it) and stays in thumb reach below
+   the camera stage however far the page is scrolled.
+   Only the album slides — the scans' Total, Reset scan and
+   Add all are fixed in a column at the right end, outside the
+   slider, so none of them scrolls away. */
+.scan-reset-bar{position:sticky; z-index:14;
+  bottom:calc(var(--page-nav-offset) + 10px);
+  display:flex; align-items:stretch; gap:10px;
+  padding:7px; margin:10px 0 0;
+  background:var(--panel2); border:1px solid var(--line-strong); border-radius:12px;
+  box-shadow:0 -8px 20px var(--shadow)}
+/* Min-height matches a populated item, so the bar does not grow
+   and shove the stage down when the first scan lands. */
+.scan-album{position:relative; flex:1 1 auto; min-width:0; min-height:103px;
+  display:flex; gap:8px; overflow-x:auto; overscroll-behavior-x:contain;
+  scroll-snap-type:x proximity; scrollbar-width:thin; padding:2px}
+.scan-album-empty{align-self:center; color:var(--muted); font-size:13.5px;
+  line-height:1.35; padding:0 6px}
+/* Each album entry is a slot holding the selectable card button
+   plus its remove (×) button as a sibling — a button cannot
+   nest inside the card button. The slot takes the slider sizing
+   and snap alignment the card used to carry itself. */
+.scan-album-slot{position:relative; flex:0 0 78px; scroll-snap-align:start;
+  align-self:flex-start; display:flex}
+.scan-album-item{position:relative; flex:1 1 auto; min-width:0;
+  display:flex; flex-direction:column; align-items:center; gap:4px;
+  min-height:0; padding:6px 4px 5px; border-radius:12px;
+  background:var(--surface); border:1px solid var(--line); text-align:center}
+.scan-album-item:hover{border-color:var(--accent-border); background:var(--card-top)}
+.scan-album-item.selected{border-color:var(--green); background:var(--green-bg);
+  box-shadow:inset 0 0 0 1px var(--green),0 0 0 1px var(--green)}
+.scan-album-item img{width:54px; height:auto; aspect-ratio:600/825;
+  object-fit:contain; display:block; border-radius:6px; background:var(--surface-2)}
+.scan-album-price{color:var(--gold-text); font-size:12.5px; font-weight:700;
+  line-height:1.15; white-space:nowrap}
+/* Non-NM scans carry a small condition chip over the thumbnail's
+   lower-left corner, so the per-scan choice (and why the price
+   under it is below Market) is visible without opening matches.
+   Near Mint shows nothing, like everywhere else. */
+.scan-album-condition{position:absolute; left:4px; bottom:26px; z-index:1;
+  padding:1px 6px; border-radius:999px; background:var(--amber-bg);
+  border:1px solid var(--amber-border); color:var(--banner-ink);
+  font-size:10.5px; font-weight:700; line-height:1.3}
+.scan-album-num{position:absolute; top:4px; left:4px; padding:1px 6px;
+  border-radius:999px; background:var(--overlay-chip); border:1px solid var(--line);
+  color:var(--muted); font-size:10.5px; font-weight:700; line-height:1.3}
+/* Remove one scan: a × in the album card's top-right corner. The
+   button itself is a 34px tap target but mostly transparent —
+   only the 24px disc behind the glyph shows — so it stays easy
+   to hit on a phone without covering much of the thumbnail. The
+   overlay-chip disc and ink glyph read in both themes over any
+   card art; hover / focus / press turn it the danger red. */
+.scan-album-remove{position:absolute; top:1px; right:1px; z-index:2;
+  width:34px; height:34px; min-height:0; padding:0;
+  display:flex; align-items:center; justify-content:center;
+  border:0; border-radius:999px; background:transparent;
+  color:var(--ink); font-size:17px; font-weight:700; line-height:1}
+.scan-album-remove::before{content:""; position:absolute; top:5px; right:5px;
+  width:24px; height:24px; border-radius:999px;
+  background:var(--overlay-chip); border:1px solid var(--line-strong);
+  box-shadow:0 1px 4px var(--shadow)}
+.scan-album-remove span{position:relative}
+.scan-album-remove:hover,.scan-album-remove:focus-visible,
+.scan-album-remove:active{color:var(--danger-ink)}
+.scan-album-remove:hover::before,.scan-album-remove:focus-visible::before,
+.scan-album-remove:active::before{border-color:var(--danger-ink)}
+.scan-album-remove:focus-visible{outline-offset:1px}
+/* Fixed right column: the scans' Total sits directly above Reset
+   scan, with Add all under it, all outside the slider. Kept
+   compact (small type, tight gap, slightly shorter buttons) so
+   the three stacked rows stay about as tall as an album card and
+   the album keeps as much width as possible; the amount is in
+   the teal Total colour used elsewhere, label gold like the other
+   Total labels. Add all is the primary (selection-gradient)
+   button; with an empty album both buttons are disabled and
+   muted — there is nothing to add or reset. Reset scan asks
+   for confirmation before clearing a non-empty album. */
+.scan-reset-col{flex:0 0 auto; display:flex; flex-direction:column;
+  align-items:stretch; justify-content:center; gap:6px; min-width:0}
+.scan-total{margin:0; text-align:center; color:var(--gold-text);
+  font-size:13.5px; font-weight:700; line-height:1.2; white-space:nowrap}
+.scan-total-value{color:var(--total-green)}
+.scan-reset-btn,.scan-add-all-btn{min-height:38px;
+  padding:7px 15px; font-size:14.5px; font-weight:600; white-space:nowrap}
+.scan-add-all-btn:disabled,.scan-reset-btn:disabled{opacity:.45; filter:saturate(.25)}
+/* The camera panel alone above the album bar, centred at a
+   comfortable width — matches no longer sit beside / below it. */
+.scan-layout{max-width:560px; margin:0 auto}
+.scan-layout .panel{margin-bottom:0}
+.scan-stage{position:relative; aspect-ratio:3/4; max-height:72dvh; margin:14px auto 0;
+  scroll-margin-top:12px;
+  background:#000; border:1px solid var(--line-strong); border-radius:18px; overflow:hidden}
+.scan-stage video{position:absolute; inset:0;
+  width:100%; height:100%; display:block; object-fit:cover}
+.scan-stage [hidden]{display:none!important}
+/* Card-shaped guide over the viewfinder: yellow corner brackets
+   only, no full outline — line the card up inside the corners. */
+.scan-guide{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:68%; max-height:90%; aspect-ratio:63/88; pointer-events:none;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))}
+.scan-guide-corner{position:absolute; width:38px; height:38px;
+  border:0 solid var(--gold)}
+.scan-guide-corner.tl{top:0; left:0; border-top-width:4px; border-left-width:4px;
+  border-top-left-radius:14px}
+.scan-guide-corner.tr{top:0; right:0; border-top-width:4px; border-right-width:4px;
+  border-top-right-radius:14px}
+.scan-guide-corner.bl{bottom:0; left:0; border-bottom-width:4px; border-left-width:4px;
+  border-bottom-left-radius:14px}
+.scan-guide-corner.br{bottom:0; right:0; border-bottom-width:4px; border-right-width:4px;
+  border-bottom-right-radius:14px}
+.scan-placeholder{position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:8px; padding:24px; text-align:center;
+  color:#f8f8f2; background:radial-gradient(circle at 50% 38%,#2c2c24,#050505 72%)}
+.scan-placeholder svg{width:54px; height:54px; color:var(--gold)}
+.scan-placeholder strong{font-size:19px}
+.scan-placeholder span{color:#c7c7ba; font-size:14px; max-width:24ch}
+.scan-actions{display:flex; flex-wrap:wrap; gap:9px; margin-top:14px}
+.scan-actions button{flex:1 1 150px; min-height:52px}
+.scan-actions button.primary{flex-basis:100%; font-size:17px}
+.scan-status{color:var(--muted); font-size:14px; margin:12px 0 0; min-height:21px}
+.scan-status.error{color:var(--danger-ink)}
+/* Add all (fixed under Reset scan) opens the popup that adds the
+   whole album: a summary of how many cards and the Total, the
+   portfolio pull-down starting on the current portfolio, then Add
+   (on the left) confirms or Cancel (on the right) backs out. */
+.scan-add-all-dialog select{min-height:48px; color:var(--list-name); font-weight:600}
+/* No x clear button in the condition sheet's total box (see
+   initClearButtons), and no number spinners either. */
+.condition-dialog input[type="number"]{font-size:16px; font-weight:600;
+  -moz-appearance:textfield; appearance:textfield}
+.condition-dialog input[type="number"]::-webkit-outer-spin-button,
+.condition-dialog input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
+.confirm-dialog p.scan-add-all-note{color:var(--faint); font-size:13px; margin:0 0 16px}
+.scan-matches{display:grid; gap:8px; margin-top:12px}
+.scan-match{display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:12px;
+  align-items:center; background:var(--surface); border:1px solid var(--line);
+  border-radius:12px; padding:10px 12px; cursor:pointer}
+.scan-match:hover{border-color:var(--accent-border); background:var(--card-top)}
+.scan-match.best{border-color:var(--accent-border)}
+.scan-match .thumb-img{width:64px}
+/* Every match shows its market price, labelled, in the same yellow as
+   market prices elsewhere and following the USD/CAD toggle. */
+.scan-market-price{margin-top:7px}
+/* Direct child only: the currency-code span inside the price
+   itself must stay inline after the amount. */
+.scan-market-price>span{display:block; color:var(--faint); font-size:11px;
+  font-weight:700; letter-spacing:.05em; text-transform:uppercase}
+.scan-market-price strong{color:var(--gold-text);
+  font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:17px; font-weight:600; white-space:nowrap}
+.scan-match-side{display:flex; flex-direction:column; align-items:flex-end; gap:7px}
+/* "Use this" makes a match the album entry's chosen best match
+   (slider thumbnail + price follow); the chosen one reads back as a
+   disabled teal "✓ Chosen" so the state is visible in the list too.
+   It is the match's only button — adding happens once for the
+   whole album via Add all in the album bar below. */
+.scan-use-btn{min-width:96px; min-height:40px; padding:7px 12px;
+  font-size:13.5px; font-weight:600}
+.scan-use-btn:disabled{opacity:1; color:var(--green);
+  border-color:var(--green-border); background:var(--green-bg)}
+/* Matches pull up over the camera stage when an album thumbnail is
+   tapped: a right-side drawer here, a bottom sheet on phones (see
+   the phone rules below), in the same spirit as the card detail
+   sheet. It sits under the detail sheet (z 20/21) so opening a
+   match's details covers it and closing them lands back here, and
+   under the portfolios drawer and the confirmation popups. The
+   heading names which scan is open, the per-scan condition
+   selector sits immediately under it, then the photo that
+   produced it kept small for checking matches against, then the
+   match list; the Close pill sits clear of the heading. */
+.scan-sheet-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.72);
+  z-index:19; display:none}
+.scan-sheet-backdrop.open{display:block}
+.scan-sheet{position:fixed; z-index:20; right:0; top:0; bottom:0;
+  width:min(520px,100%); overflow:auto; overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch; color:var(--ink);
+  background:linear-gradient(180deg,var(--panel2),var(--bg2) 460px);
+  border-left:1px solid var(--line-strong);
+  padding:22px 22px max(28px,env(safe-area-inset-bottom,0px));
+  box-shadow:-18px 0 50px var(--shadow); display:none}
+.scan-sheet.open{display:block; animation:sheet-in-right .3s cubic-bezier(.32,.72,.24,1)}
+.scan-sheet.closing{animation:none; transition:transform .26s ease-in}
+.scan-sheet-close{position:absolute; top:14px; right:14px; width:44px;
+  min-height:44px; padding:0; background:var(--selection-bg);
+  color:var(--selection-ink); border-color:var(--accent-border); font-size:20px}
+.scan-sheet-close:hover{background:var(--selection-bg-hover); border-color:var(--accent-border)}
+.scan-matches-head{display:flex; align-items:flex-start;
+  justify-content:space-between; gap:12px; margin-right:56px}
+.scan-matches-head h2{margin:0; font-size:24px; line-height:1.15}
+.scan-matches-head h2:focus{outline:none}
+.scan-entry-photo{margin:12px 0 0; width:max-content; text-align:center}
+.scan-entry-photo img{width:46px; height:61px; object-fit:cover; display:block;
+  border:1px solid var(--line-strong); border-radius:8px; background:#000}
+.scan-entry-photo figcaption{color:var(--faint); font-size:10.5px; margin-top:3px}
+.scan-entry-photo[hidden]{display:none}
+.scan-confidence{display:inline-block; padding:3px 9px; border-radius:999px;
+  background:var(--surface-2); border:1px solid var(--line-strong);
+  color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap}
+.scan-match.best .scan-confidence{color:var(--green)}
+.scan-none{color:var(--muted); font-size:14px; margin:14px 0 0}
+.scan-none a{color:var(--gold-text); font-weight:600}
+/* Flex layouts above would otherwise override the hidden attribute. */
+.scan-placeholder[hidden],.scan-none[hidden],
+.scan-actions button[hidden]{display:none!important}
+@media (max-width:900px){
+  .scan-stage{max-width:520px}
+}
+.info-notes{max-width:92ch}
+.info-notes p{color:var(--muted); font-size:14px; margin:0 0 10px}
+.info-notes ul{margin:0 0 10px; padding-left:20px; display:grid; gap:6px}
+.info-notes li{color:var(--muted); font-size:14px}
+.info-notes strong{color:var(--ink)}
+.info-notes a{color:var(--gold-text); font-weight:600}
+.info-notes p:last-child,.info-notes ul:last-child{margin-bottom:0}
+footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
+.danger-btn{background:#b80024; border-color:#b80024; color:#fff}
+/* Delete-list confirmation: sits above the portfolios drawer and detail sheet. */
+.confirm-backdrop{position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.72);
+  display:flex; align-items:center; justify-content:center; padding:16px;
+  padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.confirm-backdrop[hidden]{display:none}
+.confirm-dialog{background:var(--panel); border:1px solid var(--amber-border); border-radius:14px;
+  padding:20px; width:min(440px,100%); box-shadow:0 22px 55px var(--shadow)}
+.confirm-dialog h2{font-size:20px; margin:0 0 8px; overflow-wrap:anywhere}
+.confirm-dialog p{color:var(--muted); margin:0 0 16px}
+.confirm-dialog p strong{color:var(--ink)}
+.confirm-actions{display:flex; flex-wrap:wrap; gap:9px}
+.confirm-actions button{flex:1 1 140px; min-height:48px}
+.confirm-dialog label{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:6px}
+/* Delete destination choice, in the import choice cards' style: move
+   the cards to another portfolio (dropdown) or remove them. */
+.delete-choice{display:grid; gap:8px; margin:0 0 6px; padding:0; border:0}
+.delete-choice[hidden]{display:none}
+.delete-choice legend{font-size:13px; font-weight:700; color:var(--muted); padding:0; margin-bottom:2px}
+.delete-choice label{display:flex; gap:10px; align-items:flex-start; background:var(--surface);
+  border:1px solid var(--line); border-radius:10px; padding:11px 13px; cursor:pointer;
+  font-size:14px; font-weight:600; color:var(--muted); margin-bottom:0}
+.delete-choice label:has(input:checked){border-color:var(--accent-border); background:var(--hover-bg)}
+.delete-choice input[type="radio"]{width:20px; height:20px; min-height:20px; margin-top:1px;
+  accent-color:var(--check); flex:0 0 auto}
+.delete-choice .delete-choice-main{display:grid; gap:8px; flex:1 1 auto; min-width:0}
+.delete-choice strong{color:var(--ink)}
+.delete-choice select{min-height:44px}
+.delete-choice-note{color:var(--muted); font-size:13.5px; margin:0 0 14px}
+.delete-choice-note[hidden]{display:none}
+.rename-error{color:var(--danger-ink)!important; font-size:14px; min-height:21px; margin:0 0 10px!important}
+/* Rename popup head: title on the left, padlock toggle top right.
+   Locked shows gold with a closed shackle, unlocked faint with an
+   open one; the word beside it says which state it is in. */
+.rename-dialog-head{display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px}
+.rename-dialog-head h2{margin:0; min-width:0}
+.rename-lock{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px;
+  min-height:40px; padding:0 12px; color:var(--faint); font-size:13px; font-weight:700}
+.rename-lock svg{width:19px; height:19px; display:block}
+.rename-lock[aria-pressed="true"]{color:var(--gold-text);
+  border-color:var(--accent-border); background:var(--hover-bg)}
+/* Import from Collectr: a full-width button under Add portfolio in the
+   drawer (hidden while reordering, like the add row), opening one
+   dialog that walks source -> details -> preview -> confirm. On
+   phones the dialog is a bottom sheet; on wider screens a centred
+   dialog. Nothing is written until Confirm import on the preview. */
+.drawer-import-btn{width:100%; min-height:50px; margin-top:12px; font-size:15.5px}
+.lists-drawer.editing-order .drawer-import-btn{display:none}
+.import-dialog{width:min(660px,100%); max-height:calc(100dvh - 32px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  overflow-y:auto; overscroll-behavior:contain}
+.import-dialog h2{margin-right:8px}
+.import-source-options{display:grid; gap:10px; margin:4px 0 16px}
+.import-source-btn{display:grid; gap:3px; text-align:left; padding:14px 16px; min-height:64px}
+.import-source-btn strong{font-size:16.5px; color:var(--ink)}
+.import-source-btn span{color:var(--muted); font-size:13.5px; font-weight:500; line-height:1.4}
+.import-source-btn:hover{border-color:var(--accent-border); background:var(--hover-bg)}
+.import-field{display:grid; gap:5px; font-size:13px; font-weight:600; color:var(--muted); margin-bottom:8px}
+.import-field input{min-height:48px; font-size:16px}
+.import-hint{color:var(--faint); font-size:13px; margin:0 0 14px}
+.import-error{color:var(--danger-ink); font-size:14px; min-height:21px; margin:0 0 10px}
+.import-note{background:var(--amber-bg); border:1px solid var(--amber-border); color:var(--banner-ink);
+  border-radius:10px; padding:11px 13px; font-size:13.5px; margin:0 0 14px}
+.import-note strong{color:inherit}
+.import-summary{display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; margin:0 0 14px}
+.import-summary div{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:9px 11px; min-width:0}
+.import-summary span{display:block; color:var(--faint); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em}
+.import-summary b{font-size:16px; font-weight:700; color:var(--ink); overflow-wrap:anywhere}
+.import-summary .import-value{color:var(--total-green)}
+.import-section{margin:0 0 16px}
+.import-section h3{font-size:15px; margin:0 0 8px}
+.import-rows{list-style:none; margin:0; padding:0; display:grid; gap:6px}
+.import-rows li{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; justify-content:space-between;
+  background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:9px 12px; font-size:14px}
+.import-rows .import-row-main{color:var(--ink); font-weight:600; min-width:0; overflow-wrap:anywhere}
+.import-rows .import-row-meta{color:var(--muted); font-size:13px; white-space:nowrap}
+.import-rows .import-row-meta .import-value{color:var(--total-green); font-weight:700}
+.import-plain-list{margin:0; padding-left:20px; display:grid; gap:4px; color:var(--muted); font-size:13.5px}
+.import-plain-list strong{color:var(--ink)}
+.import-mapping{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px; padding:0; list-style:none}
+.import-mapping li{background:var(--surface-2); border:1px solid var(--line-strong); border-radius:999px;
+  padding:4px 11px; font-size:12.5px; color:var(--muted)}
+.import-mapping b{color:var(--ink)}
+.import-choice{display:grid; gap:8px; margin:0 0 14px; padding:0; border:0}
+.import-choice legend{font-size:13px; font-weight:700; color:var(--muted); padding:0; margin-bottom:2px}
+.import-choice label{display:flex; gap:10px; align-items:flex-start; background:var(--surface);
+  border:1px solid var(--line); border-radius:10px; padding:11px 13px; cursor:pointer; font-size:14px; color:var(--muted)}
+.import-choice label:has(input:checked){border-color:var(--accent-border); background:var(--hover-bg)}
+.import-choice input[type="radio"]{width:20px; height:20px; min-height:20px; margin-top:1px; accent-color:var(--check); flex:0 0 auto}
+.import-choice strong{color:var(--ink)}
+.import-choice select{margin-top:8px; min-height:44px}
+/* Showcase portfolio picker: one tickable card per public portfolio
+   found, in the import choice cards' style. The unsupported-game row
+   is disabled and carries no count or value. */
+.import-picker-tools{display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  justify-content:flex-end; margin:0 0 10px}
+.import-picker-tools button{min-height:40px; padding:7px 14px; font-size:14px}
+.import-portfolio-picker{display:grid; gap:8px; margin:0 0 12px; padding:0; border:0}
+.import-portfolio-picker legend{font-size:13px; font-weight:700; color:var(--muted);
+  padding:0; margin-bottom:2px}
+.import-portfolio-picker label{display:flex; gap:11px; align-items:center;
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+  padding:12px 13px; cursor:pointer; margin-bottom:0}
+.import-portfolio-picker label:has(input:checked){border-color:var(--accent-border);
+  background:var(--hover-bg)}
+.import-portfolio-picker label.is-disabled{cursor:not-allowed; background:var(--surface-2)}
+.import-portfolio-picker label.is-disabled .import-portfolio-main{opacity:.72}
+.import-portfolio-picker input[type="checkbox"]{width:22px; height:22px; min-height:22px;
+  margin:0; accent-color:var(--check); flex:0 0 auto}
+.import-portfolio-picker input[type="checkbox"]:disabled{cursor:not-allowed}
+.import-portfolio-main{flex:1 1 auto; min-width:0; display:grid; gap:2px}
+.import-portfolio-main strong{color:var(--ink); font-size:15.5px; overflow-wrap:anywhere}
+.import-portfolio-main span{color:var(--muted); font-size:13px; font-weight:500}
+.import-portfolio-value{color:var(--total-green); font-weight:700; white-space:nowrap}
+.import-picker-summary{background:var(--surface-2); border:1px solid var(--line);
+  border-radius:10px; padding:11px 13px; margin:0 0 14px; color:var(--muted);
+  font-size:14px; line-height:1.45}
+.import-picker-summary strong{color:var(--ink)}
+.import-picker-summary .import-value{color:var(--total-green); font-weight:700}
+.import-ambiguous{display:grid; gap:10px}
+.import-ambiguous-row{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:11px 13px}
+.import-ambiguous-row p{margin:0 0 8px; font-size:14px}
+.import-ambiguous-row select{min-height:44px}
+.import-details{margin:0 0 14px; color:var(--muted); font-size:13.5px}
+.import-details summary{cursor:pointer; font-weight:700; color:var(--ink); min-height:32px}
+.import-details ul{margin:6px 0 0; padding-left:20px; display:grid; gap:3px; max-height:220px; overflow-y:auto}
+/* The actions stick to the foot of the scrolling dialog, so Confirm
+   is always in reach however long the preview list runs. */
+.import-actions{display:flex; flex-wrap:wrap; gap:9px; margin-top:12px;
+  position:sticky; bottom:0; z-index:1; background:var(--panel);
+  padding:12px 0 2px; box-shadow:0 -14px 20px var(--panel)}
+.import-actions button{flex:1 1 130px; min-height:50px}
+.import-actions button[hidden]{display:none}
+.import-download-btn{margin-top:10px; min-height:44px}
+.empty .drawer-import-btn{width:auto; padding:0 22px; margin-top:14px}
+@media (max-width:640px){
+  /* Import as a bottom sheet on phones, foot clear of the bottom bar. */
+  .confirm-backdrop.import-backdrop{align-items:flex-end; padding:0;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .import-dialog{width:100%; max-height:92dvh; border-radius:20px 20px 0 0; border-bottom:0;
+    padding:18px 16px calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .import-actions button{flex-basis:calc(50% - 5px)}
+  .import-actions .primary{flex-basis:100%; order:-1}
+  .import-portfolio-value{font-size:14px}
+}
+/* Tablet / half-screen: still two tiles per row, just tighter —
+   smaller thumbnail and gaps, and "Total" in the sort bar. The prices
+   and stepper wrap inside the tile instead of squeezing. */
+@media (min-width:641px) and (max-width:980px){
+  .cards,.catalogue-results{gap:10px}
+  .card-row{grid-template-columns:26px 82px minmax(0,1fr); gap:10px; padding:12px}
+  .catalogue-item{grid-template-columns:82px minmax(0,1fr)}
+  .card-row .thumb-img{width:82px}
+  .card-name{font-size:16px}
+  .card-prices{gap:6px 16px}
+  .card-price{font-size:14px}
+}
+@media (max-width:640px){
+  /* The sticky stack, a touch slimmer again on phones: search bar,
+     selection strip and sort bar together stay under the height the
+     search and sort bars alone used to take at the top. */
+  :root{--sticky-search-top:5px; --search-shell-height:54px;
+    --selection-bar-height:28px; --sticky-stack-gap:4px;
+    --page-nav-height:58px; --scan-album-bar-height:112px}
+  .search-shell{padding:5px; border-radius:11px}
+  .wrap{padding:14px 12px calc(var(--page-nav-offset) + 24px)}
+  /* Bottom page nav, weighted columns: the long Portfolios label
+     gets the room, Scan / Info need little. Six pages now, so the
+     type and icons shrink a touch to keep every label on one line. */
+  .page-nav{gap:2px; padding:4px; grid-template-columns:1.35fr 1fr .62fr .95fr .95fr .62fr}
+  .page-nav a{min-height:46px; padding:5px 1px; gap:2px; font-size:clamp(9.5px,2.7vw,11.5px); line-height:1.1; white-space:nowrap}
+  .page-nav-icon{width:18px; height:18px}
+  .lists-tab{width:28px; font-size:14px}
+  /* The fixed tab is 28px wide at the left edge, wider than the
+     12px page padding, so it used to sit over the left edge of
+     headings, graph labels, sticky strips and tiles. On the three
+     pages that show the tab, inset the content past it (tab width
+     + 8px gap); Insight / Market / Info have no tab and keep the
+     even padding. The tab itself keeps its size and swipe area. */
+  body[data-page="lists"] .wrap,
+  body[data-page="catalogue"] .wrap,
+  body[data-page="scan"] .wrap{padding-left:calc(36px + env(safe-area-inset-left,0px))}
+  /* Full width under the Close pill, so the selected portfolio and the
+     right-aligned qty stepper sit on one row instead of squeezing
+     into the space left of Close. */
+  .detail-current-list{margin:54px 0 16px; padding:12px}
+  .detail-current-list-top{gap:10px}
+  .detail-current-list-bottom{gap:10px; margin-top:8px; padding-top:8px}
+  .detail-current-list-main strong{font-size:17px}
+  .condition-breakdown{padding:8px 11px; margin-bottom:12px}
+  .condition-breakdown-row{font-size:12.5px; padding:2px 0}
+  /* In the header the condition line shares its row with the Total,
+     so it runs smaller and the Total stacks label over amount —
+     together they keep "NM · 100% — 1 × $1.59 USD ·
+     $1.59 USD" on one line with no overlap at phone width. */
+  .detail-conditions .condition-breakdown-row{font-size:11px; gap:1px 3px}
+  .detail-total{flex-direction:column; align-items:flex-end; gap:0; padding-top:0}
+  .detail-total b{font-size:14px}
+  .detail-qty .qty-stepper button{width:38px}
+  .detail-qty .qty-stepper button.qty-stepper-value{width:48px}
+  .top-card{grid-template-columns:24px 38px minmax(0,1fr) auto; gap:8px}
+  .top-card img{width:38px}
+  .filters{grid-template-columns:1fr}
+  .filters .row2{grid-template-columns:1fr 1fr}
+  .toolbar button{flex:1 1 150px}
+  .top-row{gap:10px}
+  /* Shrink the logo lockup on phones so it still fits on one row
+     opposite the currency and theme buttons. */
+  .brand{gap:8px}
+  .top-motif{width:40px}
+  .wordmark{gap:2px}
+  .wordmark-main{font-size:15px}
+  .wordmark-sub{font-size:8px; letter-spacing:.26em}
+  .top-actions{gap:6px}
+  .currency-btn{padding:0 10px; gap:6px}
+  .currency-btn .flag{width:23px; height:16px}
+  .grade-grid{grid-template-columns:repeat(3,1fr)}
+  .history{padding:12px}
+  .portfolio-graph{padding:12px}
+  .range-toggle button{padding:7px 1px; font-size:11px}
+  .history-stats{grid-template-columns:repeat(2,1fr)}
+  .catalogue-controls{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+  .catalogue-controls .catalogue-wide{grid-column:1/-1}
+  .catalogue-actions button{flex:1 1 auto}
+  /* Set gallery on phones: two sets per row, like the card tiles, with
+     a shorter logo plate so more sets fit a screen. */
+  .catalogue-results.set-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .set-tile{padding:10px}
+  .set-tile-logo{height:72px; padding:8px}
+  .set-tile-name{font-size:14.5px; margin-top:9px}
+  .set-tile-meta,.set-tile-count,.set-tile-value{font-size:12px}
+  .catalogue-set-head{padding:12px}
+  .catalogue-set-head-main{gap:12px}
+  .catalogue-set-head-logo{flex-basis:100%; height:92px}
+  .catalogue-set-head-text h2{font-size:21px}
+  /* Scan matches on phones: thumbnail beside the name / set / market
+     price on the top row, then the confidence pill and a wide
+     Use this button on a full-width bottom row. The old side column
+     squeezed the name into a narrow strip. */
+  /* Left padding stays 16px so panel text clears the fixed
+     Portfolios side tab; the other sides tighten for width. */
+  .scan-layout .panel{padding:14px 12px 14px 16px}
+  .scan-matches{gap:10px}
+  .scan-match{grid-template-columns:64px minmax(0,1fr);
+    grid-template-areas:"thumb main" "side side";
+    gap:10px 12px; padding:12px; align-items:start}
+  .scan-match .thumb-btn{grid-area:thumb; width:64px}
+  .scan-match .thumb-img{width:64px}
+  .scan-match-main{grid-area:main; min-width:0}
+  .scan-match .catalogue-name{font-size:16.5px; min-height:0; padding:0;
+    overflow-wrap:anywhere}
+  .scan-match .catalogue-sub{font-size:12.5px; line-height:1.35; margin-top:3px}
+  .scan-match .catalogue-sub .set-symbol{width:20px; height:20px}
+  /* Market label and price on one line, so the match stays compact. */
+  .scan-market-price{display:flex; flex-wrap:wrap; align-items:baseline;
+    gap:2px 8px; margin-top:8px}
+  .scan-market-price strong{font-size:16px}
+  .scan-match-side{grid-area:side; flex-direction:row; flex-wrap:wrap;
+    align-items:center; gap:9px}
+  .scan-confidence{flex:1 1 100%; min-width:0; white-space:normal;
+    text-align:center; font-size:11.5px; line-height:1.25; padding:6px 10px}
+  .scan-use-btn{flex:1 1 110px; min-width:0; min-height:50px; padding:10px 12px;
+    font-size:14.5px}
+  /* Album on phones: compact items so about three fit beside the
+     fixed Reset scan button with the next one peeking in, price
+     still legible under each thumbnail. */
+  .scan-reset-bar{gap:8px; padding:6px}
+  .scan-album{gap:7px; min-height:92px}
+  .scan-album-slot{flex-basis:68px}
+  .scan-album-item{padding:5px 3px 4px}
+  .scan-album-item img{width:47px}
+  .scan-album-price{font-size:12px}
+  .scan-album-empty{font-size:12.5px; padding:0 2px}
+  .scan-reset-col{gap:5px}
+  .scan-total{font-size:12.5px}
+  .scan-reset-btn,.scan-add-all-btn{min-height:36px; padding:7px 11px; font-size:13.5px}
+  /* Matches as a bottom sheet on phones: pulls up over the camera
+     stage with a grab handle, swipe down / tap outside / Close to
+     dismiss. Not full height, and it covers the album bar stuck
+     at the bottom while it is open — and
+     the foot clears the phone's bottom bar. */
+  .scan-sheet{left:0; right:0; top:auto; bottom:0; width:100%;
+    max-height:88dvh; border-left:0; border-top:1px solid var(--line-strong);
+    border-radius:20px 20px 0 0;
+    padding:12px 16px calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    box-shadow:0 -18px 50px var(--shadow); will-change:transform}
+  .scan-sheet.open{animation:sheet-up .32s cubic-bezier(.32,.72,.24,1)}
+  .scan-sheet-close{top:12px; right:14px; width:auto; min-width:52px;
+    min-height:52px; padding:0 18px; border-radius:999px;
+    font-size:19px; font-weight:700}
+  /* Placeholder wording stays inside the corner guide on phones. */
+  .scan-placeholder{padding:20px 16px}
+  .scan-placeholder strong{font-size:17px; max-width:20ch}
+  .scan-placeholder span{max-width:22ch}
+  .scan-actions button{flex-basis:calc(50% - 5px)}
+  .scan-actions button.primary{flex-basis:100%}
+  .qty-stepper button{width:36px}
+  .qty-stepper button.qty-stepper-value{width:44px}
+  /* The sort bar stays one even row of four (Card / Qty / Total /
+     Market), sized to the phone width, with small headers so the
+     sticky stack stays slim. */
+  .head-row{gap:3px; padding:3px}
+  .sort-head{min-width:0; min-height:30px; padding:4px 2px;
+    font-size:clamp(10.5px,3.2vw,12px); letter-spacing:.03em}
+  .sort-head .sort-arrow{font-size:9px}
+  /* Two tiles per row on phones too, stacked: card image on top, then
+     name / set / badge, total and market, and a full-width qty stepper
+     along the bottom. The select checkbox overlays the image corner.
+     Tiles in a row stretch to the same height and the stepper sits on
+     the bottom edge, so the pair lines up. Catalogue tiles share all
+     of this; they just have no checkbox. */
+  .cards,.catalogue-results{gap:10px}
+  .card-row{position:relative; display:flex; flex-direction:column; gap:0; padding:10px}
+  .card-row label.sel{position:absolute; top:16px; left:16px; z-index:2;
+    width:38px; height:38px; min-height:38px; padding:0; align-items:center;
+    background:var(--overlay-chip); border:1px solid var(--accent-border); border-radius:10px}
+  .thumb-btn{width:100%; align-self:stretch}
+  .card-row .thumb-img{width:100%; border-radius:8px}
+  .card-main{flex:1; margin-top:10px}
+  .card-name{font-size:clamp(14.5px,4.2vw,16.5px); overflow-wrap:anywhere}
+  .card-sub{font-size:12px}
+  .card-sub .set-symbol{width:20px; height:20px; border-radius:5px}
+  .card-row .badge{font-size:11.5px; padding:3px 8px}
+  .card-foot{flex-direction:column; align-items:stretch; gap:10px; padding-top:10px}
+  .card-prices{display:grid; gap:5px}
+  /* Label over amount for both prices, so Total and Market line
+     up the same way instead of one wrapping and the other not. */
+  .card-price{font-size:clamp(13px,3.8vw,15px)}
+  .card-price small{font-size:10.5px; margin-bottom:1px}
+  .card-qty{width:100%}
+  .card-qty .qty-stepper{display:flex; width:100%}
+  .card-qty .qty-stepper button{flex:1 1 0; width:auto; min-height:44px}
+  .card-qty .qty-stepper button.qty-stepper-value{flex:0 0 56px; width:56px}
+  /* Full-screen detail sheet that slides up, swipe down to close. */
+  .detail{left:0; right:0; top:0; bottom:0; width:100%; height:100dvh; max-height:100dvh;
+    padding:calc(12px + env(safe-area-inset-top,0px)) 16px max(30px,env(safe-area-inset-bottom,0px));
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch; will-change:transform}
+  .detail.open{animation:sheet-up .32s cubic-bezier(.32,.72,.24,1)}
+  .detail.closing{animation:none; transform:translateY(100%); transition:transform .26s ease-in}
+  .grab-handle{display:block; width:46px; height:5px; border-radius:999px; background:var(--faint); margin:2px auto 16px}
+  .close-detail{top:calc(12px + env(safe-area-inset-top,0px)); right:14px; width:auto; min-width:52px;
+    min-height:52px; padding:0 18px; border-radius:999px; font-size:19px; font-weight:700}
+  .close-label{display:inline; margin-right:7px; font-size:15px}
+  /* The current-list box now sits between Close and these, so they no
+     longer need to leave room for the Close pill. From Statistics there
+     is no box, so the set line drops below the Close pill instead of
+     running underneath it. */
+  .detail-set{margin-right:0}
+  .detail.detail-from-statistics .detail-set{margin-top:38px}
+  .detail h2{margin-right:0; font-size:26px}
+  .detail-img{width:min(300px,86vw)}
+  /* The selection strip under the search bar, one slim line; ticking
+     cards drops the total on its own line, then portfolio picker +
+     Move + Clear, in the panel under the strip. */
+  .selection-bar{padding:0 10px; border-radius:9px}
+  .sticky-current-list{gap:6px; font-size:12.5px}
+  .sticky-current-total{padding:0 7px; font-size:12px}
+  body[data-page="lists"] .sticky-current-prefix-full,
+  body[data-page="catalogue"] .sticky-current-prefix-full{display:none}
+  body[data-page="lists"] .sticky-current-prefix-short,
+  body[data-page="catalogue"] .sticky-current-prefix-short{display:inline}
+  .sticky-summary{flex:1 1 100%}
+  .selection-expanded select{flex:1 1 110px}
+  .selection-expanded button{padding:7px 12px}
+  /* Smaller on phones so it covers less of the card grid; desktop
+     keeps the larger pill. */
+  .back-to-top{right:calc(12px + env(safe-area-inset-right,0px));
+    min-height:38px; padding:0 12px; gap:5px; font-size:13.5px}
+  .back-to-top-arrow{font-size:14px}
+}
+@keyframes sheet-up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes sheet-in-right{from{transform:translateX(105%)}to{transform:translateX(0)}}
+/* The pinned bottom page nav and the other floating controls are
+   screen-only; printing gets the page content alone. */
+@media print{
+  .page-nav,.back-to-top,.lists-tab,.scan-reset-bar,
+  .scan-sheet,.scan-sheet-backdrop{display:none!important}
+  .wrap{padding-bottom:24px!important}
+}
+
+/* ===== Live additions ===== */
+body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .page-nav{display:none!important}
+.auth-gate{position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(180deg,var(--bg2),var(--bg))}
+.auth-gate[hidden]{display:none}
+.auth-card{width:min(420px,100%); text-align:center; background:var(--panel); border:1px solid var(--line-strong); border-radius:18px; padding:36px 28px; box-shadow:0 18px 50px var(--shadow)}
+.auth-brand{display:grid; gap:5px; justify-items:center}
+.auth-brand .wordmark-main{font-size:32px}
+.auth-brand .wordmark-sub{font-size:11px}
+.auth-note{color:var(--muted); margin:18px 0 22px}
+.auth-signin{display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:12px 26px; border-radius:999px; background:var(--selection-bg); border:1px solid var(--accent-border); color:var(--selection-ink); font-weight:700; font-size:17px; text-decoration:none; box-shadow:var(--selection-shadow); text-shadow:var(--selection-text-shadow)}
+.auth-signin:hover{background:var(--selection-bg-hover)}
+.auth-invite{color:var(--faint); font-size:13.5px; margin:18px 0 0}
+.auth-status{color:var(--danger-ink); font-size:14px; min-height:20px; margin:10px 0 0}
+.logout-btn{height:48px; min-height:48px; padding:0 14px; border-radius:999px; background:var(--panel); color:var(--muted); border-color:var(--line); font-weight:700}
+.logout-btn:hover{color:var(--ink); border-color:var(--accent-border)}
+.beta-badge{display:inline-block; padding:2px 9px; border-radius:999px; background:var(--amber-bg); border:1px solid var(--amber-border); color:var(--banner-ink); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; vertical-align:3px}
+.scan-beta-note{color:var(--muted); font-size:14px; margin:0 0 6px}
+.empty-state-actions{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:16px}
+.empty h2,.empty h3{color:var(--ink); margin:0 0 8px}
+.empty p{margin:0}
+.collecting-state{color:var(--muted); background:var(--surface); border:1px dashed var(--line); border-radius:12px; padding:18px; text-align:center}
+.collecting-state strong{color:var(--ink); display:block; margin-bottom:5px}
+.scan-search-row{display:flex; gap:8px; margin-top:14px}
+.scan-search-row input{flex:1 1 auto; min-width:0; min-height:46px}
+.scan-search-row button{flex:0 0 auto; min-height:46px}
+.scan-unidentified{display:flex; align-items:center; justify-content:center; width:54px; aspect-ratio:600/825; border-radius:6px; background:var(--surface-2); color:var(--gold-text); font-size:22px; font-weight:700; overflow:hidden}
+.scan-unidentified img{width:100%; height:100%; object-fit:cover}
+.reorder-btns{display:flex; gap:4px}
+.reorder-btns button{flex:0 0 40px; width:40px; padding:0; color:var(--gold-text); font-size:16px}
+.graph-svg{width:100%; height:auto; display:block}
+.detail-source-notes{color:var(--muted); font-size:13.5px; overflow-wrap:anywhere}
+.import-undo-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px}
+@media (max-width:640px){.logout-btn{padding:0 10px; font-size:13.5px}}
+
+/* Scanner auto-download state line + unconfirmed suggestion marker. */
+.scan-index-bar{display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px;
+  margin-top:10px; font-size:13.5px; color:var(--muted)}
+.scan-index-bar:empty{display:none}
+.scan-index-ready{color:var(--green); font-weight:600}
+.scan-index-preparing{display:inline-flex; align-items:center; gap:8px}
+.scan-spinner{width:13px; height:13px; flex:0 0 auto; border-radius:50%;
+  border:2px solid var(--border); border-top-color:var(--gold);
+  animation:scan-spin .8s linear infinite}
+@keyframes scan-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.scan-spinner{animation:none}}
+.scan-album-item.suggested{border-style:dashed}
+.scan-suggested-badge{position:absolute; top:4px; right:22px; z-index:1;
+  width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
+  background:var(--gold); color:#111; font-size:12px; font-weight:800}
+.scan-confidence-line{margin:0 0 8px}

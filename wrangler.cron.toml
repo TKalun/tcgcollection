@@ -1,0 +1,21 @@
+# Kalun TCG — cron-only Worker: portfolio value snapshots + stale-sync
+# flag. Pages Functions cannot run cron triggers, so the scheduled
+# handler in src/worker.js deploys separately under this config,
+# sharing the same D1 database. No public route needed.
+# The heavy daily price sync is NOT here (Workers Free 10 ms CPU cannot
+# parse TCGCSV) — it runs in GitHub Actions
+# (.github/workflows/daily-sync.yml, 23:30 UTC). This cron runs 23:45
+# UTC, after that sync, so snapshots use the day's fresh prices.
+# Deploy: wrangler deploy --config wrangler.cron.toml
+name = "kalun-tcg-cron"
+main = "src/worker.js"
+compatibility_date = "2026-12-15"
+workers_dev = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kalun-tcg"
+database_id = "a6b0a2b2-0293-4d5b-95c0-7778a3abe24f"
+
+[triggers]
+crons = ["45 23 * * *"]

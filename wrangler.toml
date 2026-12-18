@@ -1,11 +1,22 @@
-name = "cf-pages-worker-d1-app"
-main = "worker/index.js"
-compatibility_date = "2025-09-13"
+# Kalun TCG — Pages project config (frontend + /api/* via Pages Functions).
+# Placeholders only. Secrets via `wrangler pages secret put`, never here:
+#   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+# No SESSION_SECRET: sessions are opaque random tokens hashed at rest.
+name = "kaluntcgcollection"
+compatibility_date = "2026-12-15"
+pages_build_output_dir = "public"
+
+[vars]
+APP_ORIGIN = "https://kaluntcgcollection.pages.dev"
+ALLOWED_EMAILS = "REPLACE_WITH_THOMAS_GOOGLE_EMAIL"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "tcgcollection-db"
-database_id = "930fc288-9c20-4f35-b96f-6f5d485713f3"
+database_name = "kalun-tcg"
+database_id = "a6b0a2b2-0293-4d5b-95c0-7778a3abe24f"
 
-# Do NOT put JWT_SECRET here! Use wrangler secret:
-# wrangler secret put JWT_SECRET
+# Phase 1 scanner fingerprint index + manifest (scripts/build-scan-index.py).
+# Same namespace for preview + production; id filled in at first upload.
+[[kv_namespaces]]
+binding = "SCAN_INDEX"
+id = "f6f0fc300e9e448b977676292368e588"

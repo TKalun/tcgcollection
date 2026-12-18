@@ -1,0 +1,619 @@
+// Pure logic shared by the Worker and unit tests. No Cloudflare APIs here.
+
+export const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG"];
+// Thomas's estimate factors (approved 2026-12-14). Estimates, not measured prices.
+export const CONDITION_FACTOR = { NM: 1, LP: 0.85, MP: 0.75, HP: 0.6, DMG: 0.4 };
+
+export function normalizeCondition(v) {
+  if (!v) return "NM";
+  const s = String(v).trim().toLowerCase();
+  const map = {
+    nm: "NM", "near mint": "NM",
+    lp: "LP", "lightly played": "LP",
+    mp: "MP", "moderately played": "MP",
+    hp: "HP", "heavily played": "HP",
+    dmg: "DMG", damaged: "DMG",
+  };
+  return map[s] || null; // null = unknown, caller decides (import counts as NM + note)
+}
+
+export function conditionValue(marketUsd, condition, qty = 1) {
+  if (marketUsd == null) return null;
+  const f = CONDITION_FACTOR[condition];
+  if (f == null) throw new Error(`unknown condition ${condition}`);
+  return Math.round(marketUsd * f * qty * 100) / 100;
+}
+
+// holdings: [{condition, qty}] for one card in one portfolio AND one finish
+// (the caller scopes rows to the chosen finish; '' = default finish).
+// + always adds NM; - removes worst condition first within that finish
+// (Thomas, 2026-12-14; finish scoping 2026-12-15).
+export function planAdjust(holdings, delta) {
+  const by = Object.fromEntries(CONDITIONS.map((c) => [c, 0]));
+  for (const h of holdings) by[h.condition] = (by[h.condition] || 0) + h.qty;
+  if (delta > 0) by.NM += delta;
+  else {
+    let remove = -delta;
+    for (const c of [...CONDITIONS].reverse()) {
+      const take = Math.min(by[c], remove);
+      by[c] -= take; remove -= take;
+      if (!remove) break;
+    }
+    if (remove) throw new Error("cannot remove more copies than held");
+  }
+  return CONDITIONS.filter((c) => by[c] > 0).map((c) => ({ condition: c, qty: by[c] }));
+}
+
+export function isAllowlisted(email, allowlist) {
+  if (!email) return false;
+  const e = String(email).trim().toLowerCase();
+  return allowlist.some((a) => String(a).trim().toLowerCase() === e);
+}
+
+// --- Import matching -------------------------------------------------------
+export function normKey(s) {
+  return String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+export function normNumber(s) {
+  // "088/198" -> "88", "SWSH085" -> "swsh85", "40" -> "40"
+  const first = String(s ?? "").split("/")[0].trim().toLowerCase();
+  const m = first.match(/^([a-z]*)0*(\d+)([a-z]*)$/);
+  return m ? `${m[1]}${m[2]}${m[3]}` : normKey(first);
+}
+
+// --- Finish (prices.sub_type) mapping -------------------------------------
+// holdings.finish is '' for the default finish (cards.variant when set, else
+// the Normal -> Holofoil -> Reverse Holofoil -> alphabetical price row, the
+// same order the Worker's marketSql uses) or an exact prices.sub_type name
+// ('Reverse Holofoil', '1st Edition', ...) for a non-default finish. Storing
+// '' instead of the default's name keeps one canonical row per copy type even
+// if ingest later changes which sub_type is the default.
+export const FINISH_SUB_TYPES = [
+  "Normal", "Holofoil", "Reverse Holofoil",
+  "1st Edition", "Unlimited", "1st Edition Holofoil", "Unlimited Holofoil",
+];
+const FINISH_ALIASES = {
+  "": "", default: "", standard: "",
+  normal: "Normal", regular: "Normal", "non holo": "Normal",
+  "non holofoil": "Normal", "non holographic": "Normal",
+  holo: "Holofoil", holofoil: "Holofoil", holographic: "Holofoil", foil: "Holofoil",
+  "reverse holo": "Reverse Holofoil", "reverse holofoil": "Reverse Holofoil",
+  "reverse holographic": "Reverse Holofoil", "reverse foil": "Reverse Holofoil",
+  "rev holo": "Reverse Holofoil", "rev holofoil": "Reverse Holofoil", rh: "Reverse Holofoil",
+  "1st edition": "1st Edition", "first edition": "1st Edition", "1st ed": "1st Edition",
+  unlimited: "Unlimited",
+  "1st edition holo": "1st Edition Holofoil",
+  "1st edition holofoil": "1st Edition Holofoil",
+  "first edition holofoil": "1st Edition Holofoil",
+  "unlimited holo": "Unlimited Holofoil",
+  "unlimited holofoil": "Unlimited Holofoil",
+};
+// Collectr Variance / product_sub_type (or an API finish value) -> canonical
+// sub_type name, '' for an explicit default, or null when unrecognised
+// (e.g. 'Shadowless', 'Cosmos Holo' have no prices.sub_type). Case, spacing
+// and punctuation are folded: 'reverse-holo', 'Reverse  Holofoil' both map.
+export function canonicalFinishName(raw) {
+  if (raw == null) return "";
+  const key = normKey(raw);
+  return Object.prototype.hasOwnProperty.call(FINISH_ALIASES, key)
+    ? FINISH_ALIASES[key] : null;
+}
+// Which prices row is the default finish for a card, mirroring marketSql.
+export function defaultFinishSubType(variant, subTypes) {
+  const subs = (subTypes || []).filter(Boolean);
+  if (!subs.length) return variant || null;
+  if (variant && subs.includes(variant)) return variant;
+  for (const name of ["Normal", "Holofoil", "Reverse Holofoil"]) {
+    if (subs.includes(name)) return name;
+  }
+  return [...subs].sort()[0];
+}
+// Resolve a raw variant/finish against one card's priced sub_types.
+// Returns { finish, warning }: finish is '' (default) or an exact sub_type.
+// An unrecognised variant, or a recognised finish with no price row for this
+// card, falls back to the default finish WITH a warning — never silently,
+// because the copy would otherwise be valued at the wrong finish's price.
+export function resolveFinish(raw, subTypes, variant) {
+  const subs = (subTypes || []).filter(Boolean);
+  const canonical = canonicalFinishName(raw);
+  if (canonical === "") return { finish: "", warning: null };
+  if (canonical == null) {
+    return { finish: "", warning: `unknown finish "${String(raw).trim()}" — treated as the default finish` };
+  }
+  if (canonical === defaultFinishSubType(variant, subs)) return { finish: "", warning: null };
+  if (subs.includes(canonical)) return { finish: canonical, warning: null };
+  return {
+    finish: "",
+    warning: `finish "${String(raw).trim()}" has no price for this card — treated as the default finish`,
+  };
+}
+
+// catalogue: [{productId, name, setName, number, variant, subTypes?}]
+// row: {name, set, number, variant, condition, qty, grade, sealed}
+// Returns {status: matched|ambiguous|unmatched|unsupported, productId?,
+//          candidates?, reason?, finish?, warning?}
+// Finish is a holdings dimension, not a product dimension: a Reverse
+// Holofoil row matches the base product and carries finish='Reverse
+// Holofoil'. cards.variant (the default finish) only disambiguates when the
+// catalogue genuinely has several products for the same set+number/name.
+export function matchImportRow(row, catalogue) {
+  if (row.grade) return { status: "unsupported", reason: "graded rows not imported at launch" };
+  if (row.sealed) return { status: "unsupported", reason: "sealed rows not imported at launch" };
+  const bySetNumber = catalogue.filter(
+    (c) => normKey(c.setName) === normKey(row.set) && normNumber(c.number) === normNumber(row.number)
+  );
+  let pool = bySetNumber;
+  if (!pool.length) {
+    pool = catalogue.filter(
+      (c) => normKey(c.name) === normKey(row.name) && normKey(c.setName) === normKey(row.set)
+    );
+  }
+  if (!pool.length) return { status: "unmatched" };
+  if (pool.length > 1 && row.variant) {
+    const canonical = canonicalFinishName(row.variant);
+    const v = pool.filter((c) =>
+      normKey(c.variant) === normKey(row.variant)
+      || (canonical && normKey(c.variant) === normKey(canonical)));
+    if (v.length === 1) pool = v;
+    else if (v.length > 1) pool = v;
+    // No variant match among several products: stay ambiguous over the full
+    // pool rather than guessing a product; finish resolves at confirm.
+  }
+  if (pool.length === 1) {
+    const { finish, warning } = resolveFinish(row.variant, pool[0].subTypes, pool[0].variant);
+    return { status: "matched", productId: pool[0].productId, finish, warning };
+  }
+  const canonical = canonicalFinishName(row.variant);
+  return {
+    status: "ambiguous",
+    candidates: pool.map((c) => c.productId),
+    // Canonical finish name (or '' default); confirm re-resolves it against
+    // whichever candidate is picked.
+    finish: canonical || "",
+    warning: canonical == null && row.variant
+      ? `unknown finish "${String(row.variant).trim()}" — treated as the default finish`
+      : null,
+  };
+}
+
+// Minimal CSV parser: quoted fields, commas/semicolons, CRLF.
+export function parseCsv(text) {
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const delim = firstLine.includes(";") && !firstLine.includes(",") ? ";" : ",";
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delim) { row.push(field); field = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  if (!rows.length) return [];
+  const headers = rows[0].map((h) => h.trim());
+  return rows.slice(1).map((r) => Object.fromEntries(headers.map((h, i) => [h, (r[i] ?? "").trim()])));
+}
+
+const HEADER_ALIASES = {
+  portfolio: ["portfolio", "list", "binder"],
+  name: ["product name", "card name", "name"],
+  set: ["set", "set name", "expansion"],
+  number: ["card number", "number", "collector number"],
+  variant: ["variance", "variant", "printing", "finish"],
+  condition: ["card condition", "condition"],
+  qty: ["quantity", "qty", "count"],
+  category: ["category", "game"],
+  grade: ["grade", "grader"],
+};
+export function normalizeImportRow(raw) {
+  const lower = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k.trim().toLowerCase(), v]));
+  const pick = (field) => {
+    for (const a of HEADER_ALIASES[field]) if (lower[a]) return lower[a];
+    return "";
+  };
+  const condRaw = pick("condition");
+  const condition = normalizeCondition(condRaw);
+  return {
+    portfolio: pick("portfolio"), name: pick("name"), set: pick("set"),
+    number: pick("number"), variant: pick("variant"),
+    condition: condition || "NM", conditionUnknown: Boolean(condRaw && !condition),
+    qty: Math.max(1, parseInt(pick("qty"), 10) || 1),
+    category: pick("category"), grade: pick("grade"),
+    sealed: /sealed|booster|box|pack|tin|etb/i.test(pick("category")),
+    // Preserve a supplied TCGplayer/Collectr product id so preview can
+    // match directly (and load only those catalogue rows).
+    collectrProductId: raw.collectrProductId ?? raw.productId ?? raw.product_id ?? null,
+  };
+}
+
+export function round2(x) {
+  return Math.round(x * 100) / 100;
+}
+
+// Condition-adjusted total for one card's holdings, valued per finish:
+// a holding with finish='' uses marketUsd (the default-finish price), a
+// named finish uses finishPrices[finish] (exact sub_type -> market_usd),
+// falling back to marketUsd when that finish has no price row. An unpriced
+// holding counts 0 (unlike conditionValue, which returns null per copy).
+export function holdingsValueUsd(marketUsd, holdings, finishPrices) {
+  return round2((holdings || []).reduce((sum, h) => {
+    const price = h.finish && finishPrices && finishPrices[h.finish] != null
+      ? finishPrices[h.finish] : marketUsd;
+    return sum + (conditionValue(price, h.condition, h.qty) || 0);
+  }, 0));
+}
+
+// Percent change, 2dp; null when either side is missing or baseline is 0
+// (never invent a change from insufficient price history).
+// --- Compact all-card price history (Thomas, 2026-12-15: stay free, daily
+// history for every catalogue card, default finish only) -------------------
+// price_history stores (product_id, day, cents): day = whole days since
+// 1970-01-01 UTC, cents = market_usd * 100 rounded. With the composite PK
+// in a WITHOUT ROWID table and no secondary index that is ~25-35 bytes/row,
+// vs ~60+ for (product_id, 'YYYY-MM-DD', REAL) plus its PK index.
+export function dayNumber(isoDay) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDay ?? ""));
+  if (!m) return null;
+  const ms = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  return Number.isFinite(ms) ? Math.floor(ms / 86400000) : null;
+}
+export function isoDay(dayNum) {
+  if (!Number.isInteger(dayNum)) return null;
+  return new Date(dayNum * 86400000).toISOString().slice(0, 10);
+}
+export function priceToCents(usd) {
+  if (usd == null || !Number.isFinite(Number(usd)) || Number(usd) < 0) return null;
+  return Math.round(Number(usd) * 100);
+}
+export function centsToUsd(cents) {
+  return cents == null ? null : cents / 100;
+}
+// One history row per product from its stored price rows, at the default
+// finish (same selection as marketSql / defaultFinishSubType). A product
+// whose default-finish row has no market price gets NO row that day —
+// never another finish's price. priceRows: [{productId, subType,
+// marketPrice}]; variantByProduct: Map productId -> cards.variant.
+export function historyRowsForDay(priceRows, variantByProduct, isoDate) {
+  const day = dayNumber(isoDate);
+  if (day == null) throw new Error(`bad history date ${isoDate}`);
+  const byProduct = new Map();
+  for (const r of priceRows || []) {
+    if (!byProduct.has(r.productId)) byProduct.set(r.productId, []);
+    byProduct.get(r.productId).push(r);
+  }
+  const out = [];
+  for (const [productId, rows] of byProduct) {
+    const sub = defaultFinishSubType(variantByProduct?.get(productId), rows.map((r) => r.subType));
+    const row = rows.find((r) => r.subType === sub);
+    const cents = row ? priceToCents(row.marketPrice) : null;
+    if (cents != null) out.push({ product_id: productId, day, cents });
+  }
+  return out.sort((a, b) => a.product_id - b.product_id);
+}
+
+// --- Set release dates -------------------------------------------------------
+// TCGplayer/TCGCSV publishedOn is a real release date at midnight
+// ("2025-11-14T00:00:00") for most groups, but for groups with no known
+// release date it fills in the fetch timestamp instead (e.g.
+// "2026-12-15T20:04:32.0872794Z" — POP Series 1-9, EX Trainer Kits,
+// Blister Exclusives, First Partner Pack, Miscellaneous Cards & Products,
+// found 2026-12-16). A non-midnight time component therefore means
+// "unknown", never a release date: fall back to the joined TCGdex set's
+// releaseDate, then CardCorpus's released date (clean/alias mapping or an
+// explicit override below), else NULL (frontend shows no date, sorts after
+// dated sets).
+export function resolvePublishedOn(publishedOn, tcgdexReleaseDate, cardcorpusDate) {
+  const real = /^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?Z?)?$/
+    .exec(String(publishedOn ?? ""));
+  if (real) return real[1];
+  for (const fallback of [tcgdexReleaseDate, cardcorpusDate]) {
+    const m = /^(\d{4}-\d{2}-\d{2})$/.exec(String(fallback ?? ""));
+    if (m) return m[1];
+  }
+  return null;
+}
+
+export function pctChange(current, previous) {
+  if (current == null || previous == null || previous === 0) return null;
+  return round2(((current - previous) / previous) * 100);
+}
+
+export function escapeLike(s) {
+  return String(s ?? "").replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+// --- FX (USD->CAD, Frankfurter/ECB) ----------------------------------------
+export const FX_FALLBACK = { rate: 1.4307, asOf: "2026-12-10", source: "Frankfurter / ECB (fallback)" };
+
+// Cached value is JSON {rate, asOf, source, fetchedAt} in sync_state.
+export function parseFxCache(value) {
+  if (!value) return null;
+  try {
+    const c = typeof value === "string" ? JSON.parse(value) : value;
+    if (!c || !Number.isFinite(c.rate) || c.rate <= 0 || !c.asOf) return null;
+    return { rate: c.rate, asOf: c.asOf, source: c.source || "Frankfurter / ECB", fetchedAt: c.fetchedAt || null };
+  } catch { return null; }
+}
+
+export function isFxCacheFresh(cached, nowMs = Date.now()) {
+  if (!cached?.fetchedAt) return false;
+  const t = Date.parse(cached.fetchedAt);
+  return Number.isFinite(t) && nowMs - t >= 0 && nowMs - t < 24 * 60 * 60 * 1000;
+}
+
+// Chain-linked market index (100 on the first day) from real price_history
+// rows [{day, product_id, market_usd}]: each step uses only products priced
+// on both consecutive days, value-weighted, so catalogue composition changes
+// do not fake a move. Days with no matched products carry the index flat.
+export function computeMarketIndex(rows) {
+  const byDay = new Map();
+  for (const r of rows || []) {
+    if (r.market_usd == null) continue;
+    if (!byDay.has(r.day)) byDay.set(r.day, new Map());
+    byDay.get(r.day).set(r.product_id, r.market_usd);
+  }
+  const days = [...byDay.keys()].sort();
+  const out = [];
+  let value = 100, prev = null;
+  for (const day of days) {
+    const cur = byDay.get(day);
+    if (prev) {
+      let curSum = 0, prevSum = 0;
+      for (const [pid, price] of cur) {
+        if (prev.has(pid)) { curSum += price; prevSum += prev.get(pid); }
+      }
+      if (prevSum > 0) value *= curSum / prevSum;
+    }
+    out.push({ day, value: round2(value) });
+    prev = cur;
+  }
+  return out;
+}
+
+// Singles vs sealed classification for TCGCSV products (extendedData has no
+// reliable type flag). Reviewed against the full 2026-12-15 catalogue:
+// 1,282 code cards (rarity "Code Card", names often containing Pack/Box)
+// are "other", not sealed; 586 unnumbered cards carry Card Type (World
+// Championship / League / Battle Academy / trainer-kit cards) and are
+// singles even though some names contain Pack/Deck; sealed kits, chests,
+// stadiums and calendars have no card signals and need the wider keywords.
+const SEALED_NAME = /booster|box|pack|tin|bundle|collection|deck|blister|case|display|stadium|chest|kit|calendar|toolkit|tool kit|battle academy|my first battle|trading card game classic|starter set|gift set|commemoration set/i;
+export function classifyProduct(p) {
+  const ext = Object.fromEntries((p.extendedData || []).map((e) => [e.name, e.value]));
+  if (ext.Rarity === "Code Card" || /^code card\b/i.test(p.name)) return "other";
+  if (ext.Number) return "single";
+  if (ext["Card Type"] || ext.Rarity === "Unconfirmed") return "single";
+  if (SEALED_NAME.test(p.name)) return "sealed";
+  return "other";
+}
+
+// Card image fallback order: TCGdex -> TCGplayer (via TCGCSV) -> placeholder
+// (NULL; the frontend renders a name tile, and onerror does the same if a
+// stored URL later breaks). Every cached TCGCSV product carries an imageUrl
+// of the form https://tcgplayer-cdn.tcgplayer.com/product/<productId>_200w.jpg
+// (verified 2026-12-15: 33,123/33,123, id always matching), but imageCount
+// is 0 for 1,191 of them — the URL is pattern-generated whether or not an
+// image exists, so only imageCount >= 1 counts as a real fallback. The URL
+// is re-validated against the pattern + productId so an upstream change
+// stores NULL instead of junk. See IMAGE_AUDIT.md for coverage + caveats.
+const TCGPLAYER_IMAGE = /^https:\/\/tcgplayer-cdn\.tcgplayer\.com\/product\/(\d+)_200w\.jpg$/;
+export function tcgplayerImageUrl(p) {
+  if (!p || !(Number(p.imageCount) >= 1)) return null;
+  const m = TCGPLAYER_IMAGE.exec(String(p.imageUrl ?? ""));
+  if (!m) return null;
+  if (p.productId != null && Number(m[1]) !== Number(p.productId)) return null;
+  return p.imageUrl;
+}
+export function pickCardImage(tcgdexUrl, product) {
+  if (tcgdexUrl) return { url: tcgdexUrl, source: "tcgdex" };
+  const fallback = tcgplayerImageUrl(product);
+  if (fallback) return { url: fallback, source: "tcgplayer" };
+  return { url: null, source: null };
+}
+
+// --- Set logos/symbols: TCGdex -> CardCorpus -> placeholder -----------------
+// CardCorpus (cardcorpus.com, CC BY 4.0, static JSON, no key) is the second
+// source for set artwork where TCGdex has none (Thomas approved the full
+// recommendation 2026-12-16; see CARDCORPUS_AUDIT.md). Clean fills (same set,
+// exact/alias name) + parent-set fallback for subsets (Shiny Vault, Galarian/
+// Trainer Gallery, Classic Collection borrow the parent logo/symbol, matching
+// the preview's subset behaviour). Ambiguous fills are SKIPPED: TCG Classic /
+// Prize Pack / Burger King artwork differs per deck/series/year and trainer-kit
+// symbols differ between kit halves, so those groups keep the name placeholder
+// rather than showing a guessed piece of artwork.
+// Alias table: TCGplayer group name -> CardCorpus set id (audit 2026-12-16).
+// Groups not listed fall back to an exact normalized-name match against the
+// CardCorpus English index (future sets), never a fuzzy guess.
+export const CARDCORPUS_ALIASES = {
+  // Clean fills (exact/alias)
+  "ME06: Delta Reign": "english/delta-reign",
+  "McDonald's Promos 2026": "english/mcdonald-s-collection-2026",
+  "ME: 30th Celebration": "english/30th-celebration",
+  "ME: Mega Evolution Promo": "english/me-black-star-promos",
+  "McDonald's Promos 2024": "english/mcdonald-s-collection-2024",
+  "SV: Prismatic Evolutions": "english/prismatic-evolutions",
+  "SV08: Surging Sparks": "english/surging-sparks",
+  "SV07: Stellar Crown": "english/stellar-crown",
+  "Trick or Trade BOOster Bundle 2024": "english/2024-trick-or-trade-booster-bundle",
+  "Battle Academy 2024": "english/battle-academy-2024",
+  "SV05: Temporal Forces": "english/temporal-forces",
+  "My First Battle": "english/my-first-battle",
+  "McDonald's Promos 2023": "english/mcdonald-s-match-battle-2023",
+  "Trick or Trade BOOster Bundle 2023": "english/2023-trick-or-trade-booster-bundle",
+  "SV: Scarlet & Violet Promo Cards": "english/sv-black-star-promos",
+  "SVE: Scarlet & Violet Energies": "english/scarlet-violet-energies",
+  "Trick or Trade BOOster Bundle": "english/2022-trick-or-trade-booster-bundle",
+  "McDonald's Promos 2022": "english/mcdonald-s-match-battle-2022",
+  "Battle Academy 2022": "english/battle-academy-2022",
+  "McDonald's 25th Anniversary Promos": "english/mcdonald-s-25th-anniversary-2021",
+  "Battle Academy": "english/battle-academy-2020",
+  "McDonald's Promos 2019": "english/mcdonald-s-collection-2019",
+  "McDonald's Promos 2018": "english/mcdonald-s-collection-2018",
+  "Dragon Majesty": "english/dragon-majesty",
+  "McDonald's Promos 2017": "english/mcdonald-s-sun-moon-2017",
+  "Shining Legends": "english/shining-legends",
+  "McDonald's Promos 2016": "english/mcdonald-s-collection-2016",
+  "McDonald's Promos 2015": "english/mcdonald-s-collection-2015",
+  "McDonald's Promos 2014": "english/mcdonald-s-xy-2014",
+  "McDonald's Promos 2012": "english/mcdonald-s-collection-2012",
+  "McDonald's Promos 2011": "english/mcdonald-s-black-white-2011",
+  "SM Base Set": "english/sun-moon",
+  "Base Set": "english/base-set",
+  "Base Set (Shadowless)": "english/base-set",
+  "Pikachu World Collection Promos": "english/pikachu-world-collection",
+  "First Partner Pack": "english/first-partner-pack",
+  // Parent-set fallback (subset groups borrow parent artwork)
+  "ME: 30th Celebration Classic Collection": "english/30th-celebration",
+  "SWSH: Crown Zenith: Galarian Gallery": "english/crown-zenith",
+  "SWSH12: Silver Tempest Trainer Gallery": "english/silver-tempest",
+  "SWSH11: Lost Origin Trainer Gallery": "english/lost-origin",
+  "SWSH10: Astral Radiance Trainer Gallery": "english/astral-radiance",
+  "SWSH09: Brilliant Stars Trainer Gallery": "english/brilliant-stars",
+  "Celebrations: Classic Collection": "english/celebrations",
+  "Shining Fates: Shiny Vault": "english/shining-fates",
+  "Hidden Fates: Shiny Vault": "english/hidden-fates",
+};
+export const CARDCORPUS_PARENT_FALLBACK = new Set([
+  "ME: 30th Celebration Classic Collection",
+  "SWSH: Crown Zenith: Galarian Gallery",
+  "SWSH12: Silver Tempest Trainer Gallery",
+  "SWSH11: Lost Origin Trainer Gallery",
+  "SWSH10: Astral Radiance Trainer Gallery",
+  "SWSH09: Brilliant Stars Trainer Gallery",
+  "Celebrations: Classic Collection",
+  "Shining Fates: Shiny Vault",
+  "Hidden Fates: Shiny Vault",
+]);
+// Ambiguous: CardCorpus splits these into per-deck/series/year/halves sets
+// with differing artwork — never fill logo/symbol for them (audit 2026-12-16).
+export const CARDCORPUS_AMBIGUOUS = new Set([
+  "Trading Card Game Classic",
+  "Prize Pack Series Cards",
+  "Burger King Promos",
+  "SM Trainer Kit: Alolan Sandslash & Alolan Ninetales",
+  "SM Trainer Kit: Lycanroc & Alolan Raichu",
+  "XY Trainer Kit: Pikachu Libre & Suicune",
+  "XY Trainer Kit: Latias & Latios",
+  "XY Trainer Kit: Bisharp & Wigglytuff",
+  "XY Trainer Kit: Sylveon & Noivern",
+  "BW Trainer Kit: Excadrill & Zoroark",
+  "HGSS Trainer Kit: Gyarados & Raichu",
+  "DP Trainer Kit: Manaphy & Lucario",
+  "EX Trainer Kit 1: Latias & Latios",
+  "EX Trainer Kit 2: Plusle & Minun",
+]);
+// Real release dates from CardCorpus for fake-timestamp groups whose artwork
+// mapping is ambiguous/absent (dates verified against the cached English
+// index 2026-12-16). Blister Exclusives / Miscellaneous stay NULL: no true
+// date exists for those catch-alls.
+export const CARDCORPUS_DATE_OVERRIDES = {
+  "EX Trainer Kit 1: Latias & Latios": "2004-06-01",
+  "EX Trainer Kit 2: Plusle & Minun": "2006-03-01",
+  "First Partner Pack": "2021-03-05",
+};
+export function cardcorpusImageUrl(pictureId, width = 480) {
+  return pictureId ? `https://img.cardcorpus.com/s1/${width}/${pictureId}.avif` : null;
+}
+// Map a TCGplayer group to its CardCorpus set. ccSets = English index rows
+// ({id, name, logo, symbol, released:{date}}). Returns {set, kind} where
+// kind is 'clean' | 'parent', or null (ambiguous / no mapping / not in index).
+export function cardcorpusSetFor(groupName, ccSets) {
+  if (!groupName || CARDCORPUS_AMBIGUOUS.has(groupName)) return null;
+  const byId = new Map((ccSets || []).map((s) => [s.id, s]));
+  const aliasId = CARDCORPUS_ALIASES[groupName];
+  if (aliasId) {
+    const set = byId.get(aliasId);
+    return set ? { set, kind: CARDCORPUS_PARENT_FALLBACK.has(groupName) ? "parent" : "clean" } : null;
+  }
+  // Future sets: exact normalized-name match only (era code prefix stripped),
+  // and only when unambiguous in the index.
+  const key = normSetKey(groupName).replace(/^(?:sv|swsh|sm|xy|bw|hgss|dp|pl|me|sve|mee|mep|svp)\d*(?:\.\d+)?\s+/, "");
+  const hits = (ccSets || []).filter((s) => normSetKey(s.name) === key);
+  return hits.length === 1 ? { set: hits[0], kind: "clean" } : null;
+}
+// TCGdex first, CardCorpus fills only the missing piece, else placeholder.
+export function pickSetArtwork(dexLogo, dexSymbol, ccSet) {
+  const logo = dexLogo ? { url: dexLogo, source: "tcgdex" }
+    : ccSet?.logo ? { url: cardcorpusImageUrl(ccSet.logo), source: "cardcorpus" }
+    : { url: null, source: null };
+  const symbol = dexSymbol ? { url: dexSymbol, source: "tcgdex" }
+    : ccSet?.symbol ? { url: cardcorpusImageUrl(ccSet.symbol), source: "cardcorpus" }
+    : { url: null, source: null };
+  return { logo: logo.url, logoSource: logo.source,
+           symbol: symbol.url, symbolSource: symbol.source };
+}
+// TCGdex join overrides where name variants misjoin: "SM Base Set" variants
+// collapse to "base set" and uniquely name-match base1 (wrong logo, wrong
+// cards); the real TCGdex set is sm1 "Sun & Moon" (logo+symbol both exist).
+export const TCGDEX_JOIN_OVERRIDES = { "SM Base Set": "sm1" };
+
+// --- Catalogue set/name joining (TCGCSV <-> TCGdex <-> Collectr/graded) ----
+// TCGplayer group names carry era codes ("SV01: Scarlet & Violet Base Set",
+// "SWSH07: Evolving Skies") that TCGdex/Collectr set names lack, and promo
+// sets are named differently per source. normSetKey folds punctuation/&;
+// setNameVariants yields the plausible keys for one name so joins can match
+// on any shared variant (ambiguity is resolved by card overlap at ingest).
+export function normSetKey(s) {
+  return normKey(String(s ?? "").replace(/&/g, " and "));
+}
+
+const SET_CODE_PREFIX = /^(?:sv|swsh|sm|xy|bw|hgss|dp|pl|me|sve|mee|mep|svp)\d*(?:\.\d+)?\s+/;
+// Era promo sets are named by era words on TCGplayer/Collectr and by code on
+// TCGdex ("Sword & Shield Promo" vs "SWSH Black Star Promos").
+const PROMO_ALIASES = [
+  [/sword and shield promo/, "swsh promos"],
+  [/scarlet and violet promo/, "svp promos"],
+  [/mega evolution promo/, "mep promos"],
+  [/black and white promo/, "bw promos"],
+  [/sun and moon promo/, "sm promos"],
+  [/diamond and pearl promo/, "dp promos"],
+  [/heartgold (?:and|&) soulsilver promo/, "hgss promos"],
+];
+export function setNameVariants(name) {
+  const full = normSetKey(name);
+  const out = new Set([full]);
+  const add = (v) => { if (v && v.length > 1) out.add(v.trim()); };
+  add(full.replace(SET_CODE_PREFIX, ""));
+  for (const v of [...out]) {
+    add(v.replace(/\s+base set$/, ""));            // "scarlet and violet base set" -> "...violet"
+    add(v.replace(/^pokemon\s+/, ""));
+    add(v.replace(/\s+promo cards?$/, " promos")); // TCGplayer "... Promo Cards"
+    add(v.replace(/\s+black star promos$/, " promos")); // TCGdex "... Black Star Promos"
+    add(v.replace(/\s+promos$/, " promo"));
+    add(v.replace(/\s+promo$/, " promos"));
+    add(v.replace(/^ex\s+/, ""));                  // "EX Unseen Forces" vs "Unseen Forces"
+    add(v.replace(/\benergies$/, "energy"));       // "... Energies" vs TCGdex "... Energy"
+    add(v.replace(/^mcdonald s promos (\d{4})$/, "mcdonald s collection $1"));
+    add(v.replace(/^mcdonald s collection (\d{4})$/, "mcdonald s promos $1"));
+    if (/30th/.test(v) && /classic/.test(v)) add("30th classic collection");
+    for (const [re, alias] of PROMO_ALIASES) if (re.test(v)) add(alias);
+  }
+  return [...out];
+}
+
+// TCGplayer product names often append the collector number and/or a variant
+// parenthetical: "Charizard ex - 199/165", "Pikachu (Holofoil)". Strip those
+// to compare against TCGdex/Collectr card names. A parenthetical that is part
+// of the card's identity in other sources (e.g. "Unown (A)") is only stripped
+// when it looks like a finish/variant word.
+const VARIANT_PAREN = /\s*\((?:\d+|[^)]*\bholo\w*[^)]*|[^)]*\bpattern\b[^)]*|[^)]*\bball\b[^)]*|reverse holofoil|foil|normal|promo|secret|full art|alternate art|alt art|rainbow rare|gold|confetti|stamped|1st edition|unlimited|shadowless|30th celebration)\)\s*$/i;
+export function baseCardName(name) {
+  let n = String(name ?? "").trim();
+  for (let i = 0; i < 3; i++) {
+    const before = n;
+    n = n.replace(/\s+-\s+[A-Za-z]{0,4}\d+[A-Za-z]?(?:\/[A-Za-z]{0,4}\d+)?\s*$/, "");
+    n = n.replace(VARIANT_PAREN, "");
+    if (n === before) break;
+  }
+  return n.trim();
+}
