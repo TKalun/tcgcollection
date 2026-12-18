@@ -41,6 +41,7 @@ import {
   classifyProduct, normKey, normNumber, normSetKey, setNameVariants,
   baseCardName, parseCsv, pickCardImage, historyRowsForDay,
   resolvePublishedOn, cardcorpusSetFor, pickSetArtwork,
+  buildSearchText, marketAggregates, dayNumber,
   CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES,
 } from "../src/lib.js";
 
@@ -160,8 +161,9 @@ class SqlChunks {
     // Emit table by table (sets -> cards -> prices -> graded -> sync) so
     // chunks apply in FK order and a prices-only refresh is a subset.
     if (CHANGED_ONLY) this.rows = this.rows.filter(
-      (r) => r.table === "prices" || r.table === "price_history" || r.table === "sync_state");
-    const rank = { sets: 0, cards: 1, prices: 2, price_history: 3, graded_snapshot: 4, sync_state: 5 };
+      (r) => r.table === "prices" || r.table === "price_history"
+        || r.table === "market_daily" || r.table === "sync_state");
+    const rank = { sets: 0, cards: 1, prices: 2, price_history: 3, graded_snapshot: 4, market_daily: 5, sync_state: 6 };
     this.rows.sort((a, b) => (rank[a.table] ?? 9) - (rank[b.table] ?? 9));
     let i = 0;
     while (i < this.rows.length) {
@@ -358,6 +360,8 @@ let groupsWithLogo = 0, groupsWithSymbol = 0;
 let groupsWithSingles = 0, groupsWithSinglesLogo = 0, groupsWithSinglesSymbol = 0;
 const pricedSet = new Set();
 const variantByProduct = new Map(); // productId -> cards.variant (default finish)
+const historyCentsByProduct = new Map(); // productId -> today's default-finish cents
+const raritySet = new Set(); // singles rarities -> sync_state rarities_json
 const joins = groupData.map(({ group, products }) => joinDexSet(group, products));
 {
   const urls = [];
@@ -424,12 +428,14 @@ for (let gi = 0; gi < groupData.length; gi++) {
   if (publishedOn !== String(group.publishedOn ?? "").slice(0, 10))
     (report.releaseDateFixes ||= []).push(
       `${group.groupId} ${group.name}: ${group.publishedOn} -> ${publishedOn ?? "NULL"}`);
-  sql.add("sets", "group_id,game,name,abbreviation,published_on,is_supplemental,logo_url,symbol_url,tcgdex_id,logo_source,symbol_source,cardcorpus_id",
-    `(${group.groupId},'pokemon',${esc(group.name)},${esc(group.abbreviation)},${esc(publishedOn)},${group.isSupplemental ? 1 : 0},${esc(logo)},${esc(symbol)},${esc(join.id)},${esc(logoSource)},${esc(symbolSource)},${esc(cc?.set.id)})`,
+  const setSize = products.filter((x) => classifyProduct(x) === "single").length;
+  sql.add("sets", "group_id,game,name,abbreviation,published_on,is_supplemental,logo_url,symbol_url,tcgdex_id,logo_source,symbol_source,cardcorpus_id,set_size",
+    `(${group.groupId},'pokemon',${esc(group.name)},${esc(group.abbreviation)},${esc(publishedOn)},${group.isSupplemental ? 1 : 0},${esc(logo)},${esc(symbol)},${esc(join.id)},${esc(logoSource)},${esc(symbolSource)},${esc(cc?.set.id)},${setSize})`,
     "ON CONFLICT(group_id) DO UPDATE SET name=excluded.name,abbreviation=excluded.abbreviation," +
     "published_on=excluded.published_on,is_supplemental=excluded.is_supplemental," +
     "logo_url=excluded.logo_url,symbol_url=excluded.symbol_url,tcgdex_id=excluded.tcgdex_id," +
-    "logo_source=excluded.logo_source,symbol_source=excluded.symbol_source,cardcorpus_id=excluded.cardcorpus_id");
+    "logo_source=excluded.logo_source,symbol_source=excluded.symbol_source,cardcorpus_id=excluded.cardcorpus_id," +
+    "set_size=excluded.set_size");
 
   const detail = { groupId: group.groupId, name: group.name, dexId: join.id,
     joinMethod: join.method, joinScore: +join.score.toFixed(3),
@@ -503,12 +509,18 @@ for (let gi = 0; gi < groupData.length; gi++) {
     if (variant && subs.length > 1) report.variantDefaults++;
     variantByProduct.set(p.productId, variant);
     catalogue.push({ productId: p.productId, name: p.name, setName: group.name,
+                     groupId: group.groupId, imageUrl: image,
                      number: ext.Number || "", rarity: ext.Rarity || "", variant: variant || "", kind });
-    sql.add("cards", "product_id,group_id,game,name,number,rarity,variant,kind,image_url,image_source,updated_at",
-      `(${p.productId},${group.groupId},'pokemon',${esc(p.name)},${esc(ext.Number)},${esc(ext.Rarity)},${esc(variant)},${esc(kind)},${esc(image)},${esc(imageSource)},${esc(DATE)})`,
+    if (kind === "single" && ext.Rarity) raritySet.add(ext.Rarity);
+    const searchText = buildSearchText({ name: p.name, setName: group.name,
+      abbreviation: group.abbreviation, rarity: ext.Rarity, number: ext.Number,
+      variant, subTypes: subs });
+    sql.add("cards", "product_id,group_id,game,name,number,rarity,variant,kind,image_url,image_source,search_text,updated_at",
+      `(${p.productId},${group.groupId},'pokemon',${esc(p.name)},${esc(ext.Number)},${esc(ext.Rarity)},${esc(variant)},${esc(kind)},${esc(image)},${esc(imageSource)},${esc(searchText)},${esc(DATE)})`,
       "ON CONFLICT(product_id) DO UPDATE SET group_id=excluded.group_id,name=excluded.name," +
       "number=excluded.number,rarity=excluded.rarity,variant=excluded.variant,kind=excluded.kind," +
-      "image_url=excluded.image_url,image_source=excluded.image_source,updated_at=excluded.updated_at");
+      "image_url=excluded.image_url,image_source=excluded.image_source,search_text=excluded.search_text," +
+      "updated_at=excluded.updated_at");
   }
 
   const storedPriceRows = []; // rows that land in `prices`, for history
@@ -545,6 +557,7 @@ for (let gi = 0; gi < groupData.length; gi++) {
   // same-day price updates the row. Emitted in full and changed-only runs.
   for (const h of historyRowsForDay(storedPriceRows, variantByProduct, DATE)) {
     report.historyRows = (report.historyRows || 0) + 1;
+    historyCentsByProduct.set(h.product_id, h.cents);
     sql.add("price_history", "product_id,day,cents",
       `(${h.product_id},${h.day},${h.cents})`,
       "ON CONFLICT(product_id,day) DO UPDATE SET cents=excluded.cents" +
@@ -654,6 +667,43 @@ if (unmatched.length) {
   await writeFile(path.join(ROOT, "data", `graded-unmatched-${DATE}.csv`), csv + "\n");
 }
 
+// Market aggregates precomputed here (rows-read budget, 2026-12-18):
+// /api/market reads market_daily instead of scanning price_history.
+// Needs the previous day's cache for matched breadth/movers/step ratio;
+// without it the Worker's once-a-day KV-cached compute covers the day.
+if (CHANGED_ONLY && PREV_DATE && !prevCacheMissing) {
+  const prevRows = [...prevPrices.entries()].map(([k, v]) => {
+    const [pid, subType] = k.split("|");
+    const market = v.split("|")[0];
+    return { productId: Number(pid), subType,
+             marketPrice: market === "null" || market === "" ? null : Number(market) };
+  });
+  const prevCents = new Map(historyRowsForDay(prevRows, variantByProduct, PREV_DATE)
+    .map((h) => [h.product_id, h.cents]));
+  const matched = [];
+  for (const c of catalogue) {
+    if (c.kind !== "single") continue;
+    const cur = historyCentsByProduct.get(c.productId);
+    const prev = prevCents.get(c.productId);
+    if (cur == null || prev == null) continue;
+    matched.push({ product_id: c.productId, name: c.name, number: c.number,
+      image_url: c.imageUrl, group_id: c.groupId, set_name: c.setName,
+      market_usd: cur / 100, prev_usd: prev / 100 });
+  }
+  const { breadth, movers, sets, stepRatio } = marketAggregates(matched);
+  const payload = JSON.stringify({ collecting: false, breadth, movers, sets });
+  sql.add("market_daily", "day,step_ratio,payload",
+    `(${dayNumber(DATE)},${stepRatio},${esc(payload)})`,
+    "ON CONFLICT(day) DO UPDATE SET step_ratio=excluded.step_ratio,payload=excluded.payload");
+  report.marketDaily = { matched: matched.length, stepRatio };
+  console.log(`market_daily ${DATE}: matched=${matched.length} stepRatio=${stepRatio.toFixed(6)}`);
+} else {
+  report.marketDaily = null;
+  console.log("market_daily skipped (needs --changed-only with prev cache); worker KV compute covers it");
+}
+sql.add("sync_state", "key,value,updated_at",
+  `('rarities_json',${esc(JSON.stringify([...raritySet].sort()))},${esc(DATE)})`,
+  "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at");
 sql.add("sync_state", "key,value,updated_at",
   `('prices_updated_on',${esc(DATE)},${esc(DATE)})`,
   "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at");

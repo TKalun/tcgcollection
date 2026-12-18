@@ -8,7 +8,8 @@ import {
   holdingsValueUsd, pctChange, round2, normalizeCondition,
   FX_FALLBACK, parseFxCache, isFxCacheFresh, computeMarketIndex,
   canonicalFinishName, defaultFinishSubType, resolveFinish,
-  isoDay, centsToUsd, cardSearchSql,
+  isoDay, centsToUsd, cardSearchSql, marketAggregates, searchFtsQuery,
+  escapeLike, SEARCH_WORD_TOKENS,
 } from "./lib.js";
 import {
   fetchShowcase, toImportRows, ShowcaseError, validateClientShowcaseRows,
@@ -105,6 +106,28 @@ function validateFinish(raw, finishes) {
 // "too many SQL variables" and bounced the UI back to the picker.
 const IN_JSON = "(SELECT value FROM json_each(?))";
 const inJson = (values) => JSON.stringify(values);
+
+// Rows-read budget (2026-12-18): KV cache for day-keyed aggregates.
+// Reuses the SCAN_INDEX namespace (already bound on Pages) under cache:
+// keys; a dedicated CACHE binding, if ever added, wins. All cache access
+// is best-effort — a KV failure falls through to the D1 path.
+const cacheStore = (env) => env.CACHE || env.SCAN_INDEX || null;
+async function kvGetJson(env, key) {
+  const kv = cacheStore(env);
+  if (!kv) return null;
+  try { const v = await kv.get(key, "text"); return v ? JSON.parse(v) : null; }
+  catch { return null; }
+}
+async function kvPutJson(env, key, value, ttl = 172800) {
+  const kv = cacheStore(env);
+  if (!kv) return;
+  try { await kv.put(key, JSON.stringify(value), { expirationTtl: ttl }); } catch { /* best-effort */ }
+}
+async function pricesUpdatedOn(env) {
+  const row = await env.DB.prepare(
+    "SELECT value FROM sync_state WHERE key = 'prices_updated_on'").first();
+  return row ? row.value : null;
+}
 
 const SESSION_COOKIE = "kalun_session";
 const SESSION_DAYS = 30;
@@ -398,57 +421,167 @@ async function holdingsMove(req, env, user) {
 async function catalogueSets(env, user, url) {
   const rawPortfolioId = parseInt(url.searchParams.get("portfolioId") || "", 10);
   const portfolioId = Number.isInteger(rawPortfolioId) ? rawPortfolioId : null;
-  // Owned cards come from a DISTINCT subquery: joining holdings directly
-  // duplicates a card once per condition held, inflating set_value_usd.
-  // Set Value sums each distinct owned card's Market once (no qty, no
-  // condition factor), per Thomas's definition.
-  const { results } = await env.DB.prepare(
-    `SELECT s.group_id, s.name, s.published_on, s.logo_url, s.symbol_url,
-            COUNT(c.product_id) AS set_size,
-            COUNT(DISTINCT owned.product_id) AS owned_unique,
-            ROUND(COALESCE(SUM(CASE WHEN owned.product_id IS NOT NULL
-                                    THEN COALESCE(${marketSql("c")},0) ELSE 0 END),0),2) AS set_value_usd
-     FROM sets s JOIN cards c ON c.group_id = s.group_id AND c.kind = 'single'
-     LEFT JOIN (SELECT DISTINCT h.product_id FROM holdings h
-                JOIN portfolios p ON p.id = h.portfolio_id
-                WHERE h.portfolio_id = ? AND p.user_id = ?) owned
-       ON owned.product_id = c.product_id
-     GROUP BY s.group_id
-     ORDER BY (s.published_on IS NULL), s.published_on DESC, s.name`).bind(portfolioId, user.id).all();
-  return json({ sets: results });
+  // Rows-read budget: set_size is stored on sets (migration 004, ingest
+  // maintains it), so the gallery reads 222 set rows + the portfolio's
+  // owned cards only — not a join over all 33k cards. Before 004 lands,
+  // set_size is missing/null and sizes come from a KV cache computed
+  // once per price day (one grouped scan/day, not per load).
+  let sets;
+  try {
+    ({ results: sets } = await env.DB.prepare(
+      `SELECT group_id, name, published_on, logo_url, symbol_url, set_size
+       FROM sets ORDER BY (published_on IS NULL), published_on DESC, name`).all());
+  } catch {
+    ({ results: sets } = await env.DB.prepare(
+      `SELECT group_id, name, published_on, logo_url, symbol_url, NULL AS set_size
+       FROM sets ORDER BY (published_on IS NULL), published_on DESC, name`).all());
+  }
+  // Only sets with singles belong in the gallery (old JOIN semantics).
+  if (sets.some((x) => x.set_size == null)) {
+    const date = await pricesUpdatedOn(env);
+    const key = `cache:set-sizes:v1:${date || "unknown"}`;
+    let sizes = await kvGetJson(env, key);
+    if (!sizes) {
+      const { results } = await env.DB.prepare(
+        `SELECT group_id, COUNT(*) AS n FROM cards
+         WHERE kind = 'single' GROUP BY group_id`).all();
+      sizes = Object.fromEntries(results.map((r) => [r.group_id, r.n]));
+      await kvPutJson(env, key, sizes);
+    }
+    for (const x of sets) if (x.set_size == null) x.set_size = sizes[x.group_id] || 0;
+  }
+  sets = sets.filter((x) => x.set_size > 0);
+  // Owned distinct cards for this portfolio only. Set Value sums each
+  // distinct owned card's Market once (no qty, no condition factor),
+  // per Thomas's definition.
+  const ownedByGroup = new Map();
+  if (portfolioId != null) {
+    const { results } = await env.DB.prepare(
+      `SELECT c.group_id, ${marketSql("c")} AS market_usd
+       FROM (SELECT DISTINCT h.product_id FROM holdings h
+             JOIN portfolios p ON p.id = h.portfolio_id
+             WHERE h.portfolio_id = ? AND p.user_id = ?) owned
+       JOIN cards c ON c.product_id = owned.product_id AND c.kind = 'single'`)
+      .bind(portfolioId, user.id).all();
+    for (const r of results) {
+      const agg = ownedByGroup.get(r.group_id) || { owned_unique: 0, set_value_usd: 0 };
+      agg.owned_unique++;
+      agg.set_value_usd += r.market_usd || 0;
+      ownedByGroup.set(r.group_id, agg);
+    }
+  }
+  for (const x of sets) {
+    const agg = ownedByGroup.get(x.group_id);
+    x.owned_unique = agg ? agg.owned_unique : 0;
+    x.set_value_usd = agg ? Math.round(agg.set_value_usd * 100) / 100 : 0;
+  }
+  return json({ sets });
 }
 
 async function catalogueSearch(env, user, url) {
   const params = url.searchParams;
   const limit = Math.max(1, Math.min(100, parseInt(params.get("limit") || "48", 10) || 48));
   const offset = Math.max(0, parseInt(params.get("offset") || "0", 10) || 0);
-  const where = ["c.kind = 'single'"];
-  const binds = [];
-  // Multi-token, order-independent search across name/set/rarity/number/
-  // finish (lib.cardSearchSql): 'dragonite promo' = 'promo dragonite'.
-  const search = cardSearchSql(params.get("q") || "");
-  if (search.where) { where.push(search.where); binds.push(...search.binds); }
-  const groupId = parseInt(params.get("groupId") || "", 10);
-  if (Number.isInteger(groupId)) { where.push("c.group_id = ?"); binds.push(groupId); }
+  const q = params.get("q") || "";
+  const groupIdRaw = parseInt(params.get("groupId") || "", 10);
+  const groupId = Number.isInteger(groupIdRaw) ? groupIdRaw : null;
   const rarity = (params.get("rarity") || "").trim();
-  if (rarity) { where.push("c.rarity = ?"); binds.push(rarity); }
-  const min = parseFloat(params.get("min") || "");
-  if (Number.isFinite(min)) { where.push(`${marketSql("c")} >= ?`); binds.push(min); }
-  const max = parseFloat(params.get("max") || "");
-  if (Number.isFinite(max)) { where.push(`${marketSql("c")} <= ?`); binds.push(max); }
-  const whereSql = where.join(" AND ");
+  const minRaw = parseFloat(params.get("min") || "");
+  const maxRaw = parseFloat(params.get("max") || "");
+  const min = Number.isFinite(minRaw) ? minRaw : null;
+  const max = Number.isFinite(maxRaw) ? maxRaw : null;
 
-  const totalRow = await env.DB.prepare(
-    `SELECT COUNT(*) AS total FROM cards c JOIN sets s ON s.group_id = c.group_id WHERE ${whereSql}`)
-    .bind(...binds).first();
-  const { results: cards } = await env.DB.prepare(
-    `SELECT c.product_id, c.name, c.number, c.rarity, c.variant, c.image_url,
-            s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd
+  // Rows-read budget: resolve candidate ids + total in ONE query (window
+  // COUNT, no separate COUNT scan), then fetch details for the page only.
+  // With a query, FTS5 trigram (migration 005) narrows candidates via
+  // the index; before 005 lands — or for all-short-token queries — a
+  // single LIKE scan runs once per unique query per price day and the
+  // candidate ids are KV-cached (holdings are never cached).
+  const search = cardSearchSql(q);
+  const filterWhere = ["c.kind = 'single'"];
+  const filterBinds = [];
+  if (groupId != null) { filterWhere.push("c.group_id = ?"); filterBinds.push(groupId); }
+  if (rarity) { filterWhere.push("c.rarity = ?"); filterBinds.push(rarity); }
+  if (min != null) { filterWhere.push(`${marketSql("c")} >= ?`); filterBinds.push(min); }
+  if (max != null) { filterWhere.push(`${marketSql("c")} <= ?`); filterBinds.push(max); }
+  const orderSql = search.order || "(s.published_on IS NULL), s.published_on DESC, c.number";
+  const candidateSql = (extraWhere) =>
+    `SELECT c.product_id, COUNT(*) OVER () AS total
      FROM cards c JOIN sets s ON s.group_id = c.group_id
-     WHERE ${whereSql}
-     ORDER BY ${search.order || "(s.published_on IS NULL), s.published_on DESC, c.number"}
-     LIMIT ? OFFSET ?`)
-    .bind(...binds, ...search.orderBinds, limit, offset).all();
+     WHERE ${[...filterWhere, ...extraWhere].join(" AND ")}
+     ORDER BY ${orderSql} LIMIT ? OFFSET ?`;
+
+  let page = null; // {ids, total}
+  const fts = searchFtsQuery(q);
+  if (fts) {
+    try {
+      // Whole-word suffixes (v/ex/gx) filter on the padded name only —
+      // a substring filter would match every card containing the letter.
+      // Other short tokens (xy, 21) substring-match the haystack.
+      const shortWhere = fts.shortTokens.map((t) => SEARCH_WORD_TOKENS.has(t.text)
+        ? "((' ' || lower(c.name) || ' ') LIKE ? ESCAPE '\\'"
+          + " OR (' ' || lower(c.name) || ' ') LIKE ? ESCAPE '\\')"
+        : "c.search_text LIKE ? ESCAPE '\\'");
+      const shortBinds = fts.shortTokens.flatMap((t) => SEARCH_WORD_TOKENS.has(t.text)
+        ? [`% ${escapeLike(t.text)} %`, `% ${escapeLike(t.text)}-%`]
+        : [`%${escapeLike(t.text)}%`]);
+      const { results } = await env.DB.prepare(
+        `SELECT c.product_id, COUNT(*) OVER () AS total
+         FROM cards_fts f JOIN cards c ON c.product_id = f.rowid
+         JOIN sets s ON s.group_id = c.group_id
+         WHERE f.search_text MATCH ? AND ${[...filterWhere, ...shortWhere].join(" AND ")}
+         ORDER BY ${orderSql} LIMIT ? OFFSET ?`)
+        .bind(fts.match, ...filterBinds, ...shortBinds,
+          ...search.orderBinds, limit, offset).all();
+      page = { ids: results.map((r) => r.product_id),
+               total: results.length ? results[0].total : 0 };
+      // Empty page past the end still needs the real total.
+      if (!results.length && offset > 0) {
+        const row = await env.DB.prepare(
+          `SELECT COUNT(*) AS total FROM cards_fts f
+           JOIN cards c ON c.product_id = f.rowid
+           JOIN sets s ON s.group_id = c.group_id
+           WHERE f.search_text MATCH ? AND ${[...filterWhere, ...shortWhere].join(" AND ")}`)
+          .bind(fts.match, ...filterBinds, ...shortBinds).first();
+        page.total = row ? row.total : 0;
+      }
+    } catch { page = null; /* cards_fts not applied yet: LIKE fallback */ }
+  }
+  if (!page) {
+    const date = await pricesUpdatedOn(env);
+    const cacheKey = "cache:search:v1:" + (date || "unknown") + ":"
+      + [q.trim().toLowerCase(), groupId ?? "", rarity, min ?? "", max ?? "",
+         limit, offset].join("|");
+    page = await kvGetJson(env, cacheKey);
+    if (!page) {
+      const extra = search.where ? [search.where] : [];
+      const { results } = await env.DB.prepare(candidateSql(extra))
+        .bind(...filterBinds, ...search.binds, ...search.orderBinds, limit, offset).all();
+      page = { ids: results.map((r) => r.product_id),
+               total: results.length ? results[0].total : 0 };
+      if (!results.length && offset > 0) {
+        const row = await env.DB.prepare(
+          `SELECT COUNT(*) AS total FROM cards c
+           JOIN sets s ON s.group_id = c.group_id
+           WHERE ${[...filterWhere, ...extra].join(" AND ")}`)
+          .bind(...filterBinds, ...search.binds).first();
+        page.total = row ? row.total : 0;
+      }
+      await kvPutJson(env, cacheKey, page, 86400);
+    }
+  }
+
+  let cards = [];
+  if (page.ids.length) {
+    const { results } = await env.DB.prepare(
+      `SELECT c.product_id, c.name, c.number, c.rarity, c.variant, c.image_url,
+              s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd
+       FROM cards c JOIN sets s ON s.group_id = c.group_id
+       WHERE c.product_id IN ${IN_JSON}`)
+      .bind(inJson(page.ids)).all();
+    const byId = new Map(results.map((c) => [c.product_id, c]));
+    cards = page.ids.map((id) => byId.get(id)).filter(Boolean);
+  }
 
   // Holdings for the requested portfolio only, and only if the user owns it;
   // otherwise every card reports qty 0 / no holdings.
@@ -479,7 +612,7 @@ async function catalogueSearch(env, user, url) {
     card.total_usd = holdingsValueUsd(
       card.market_usd, card.holdings, finishPriceMap(card.finishes));
   }
-  return json({ cards, total: totalRow ? totalRow.total : 0 });
+  return json({ cards, total: page.total });
 }
 
 // Scanner candidates: card/price lookup by product id, same card shape as
@@ -533,10 +666,24 @@ async function scanIndexFile(env) {
 }
 
 async function catalogueRarities(env) {
+  // Rows-read budget: ingest stores the rarity list in sync_state
+  // (1 row read). Fallbacks: KV cache per price day, then one DISTINCT
+  // scan per day — never a 33k scan per Explore load.
+  try {
+    const row = await env.DB.prepare(
+      "SELECT value FROM sync_state WHERE key = 'rarities_json'").first();
+    if (row) return json({ rarities: JSON.parse(row.value) });
+  } catch { /* fall through */ }
+  const date = await pricesUpdatedOn(env);
+  const key = `cache:rarities:v1:${date || "unknown"}`;
+  const cached = await kvGetJson(env, key);
+  if (cached) return json({ rarities: cached });
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT rarity FROM cards
      WHERE kind = 'single' AND rarity IS NOT NULL AND rarity <> '' ORDER BY rarity`).all();
-  return json({ rarities: results.map((r) => r.rarity) });
+  const rarities = results.map((r) => r.rarity);
+  await kvPutJson(env, key, rarities);
+  return json({ rarities });
 }
 
 async function cardDetail(env, user, productId) {
@@ -787,26 +934,54 @@ async function insight(env, user, url) {
   return json({ portfolios, history, topHoldings, sets, movers });
 }
 
-// Market-wide aggregates from price_history only. Until two priced days
-// exist this reports collecting=true with empty/null fields — no sample data.
-// NOTE (all-card history, 2026-12-15): the day/matched/index queries scan
-// price_history by day, but the PK is (product_id, day) for card detail, so
-// these are full scans (~31k rows/day of history; D1 meters rows read).
-// Fine for the first months; before ~150 days of history, precompute daily
-// market aggregates at ingest (one row/day) or add a day index (doubles
-// history storage) — see README price-history section.
+// Market-wide aggregates. Rows-read budget (2026-12-18): the old handler
+// scanned price_history three times per load (~250k rows at 2 days of
+// history, growing daily) and helped blow the 5M/day free read limit.
+// Now, in order: (1) KV cache keyed by prices_updated_on — one compute
+// per price day max; (2) market_daily aggregates precomputed at ingest
+// (one row/day, tens of rows read); (3) compute fallback, cached to KV.
+// Until two priced days exist: collecting=true, no sample data.
 async function market(env) {
+  const date = await pricesUpdatedOn(env);
+  const cacheKey = `cache:market:v1:${date || "unknown"}`;
+  const cached = await kvGetJson(env, cacheKey);
+  if (cached) return json(cached);
+
+  let payload = null;
+  try {
+    const { results } = await env.DB.prepare(
+      "SELECT day, step_ratio, payload FROM market_daily ORDER BY day").all();
+    if (results.length && (!date || isoDay(results[results.length - 1].day) === date)) {
+      const latest = JSON.parse(results[results.length - 1].payload);
+      let value = 100;
+      const history = results.map((r) => {
+        value *= r.step_ratio || 1;
+        return { day: isoDay(r.day), value: Math.round(value * 100) / 100 };
+      });
+      payload = { ...latest, days: results.length, history };
+    }
+  } catch { /* market_daily not applied yet (migration 004) */ }
+
+  if (!payload) payload = await computeMarketPayload(env);
+  await kvPutJson(env, cacheKey, payload);
+  return json(payload);
+}
+
+// Expensive path, at most once per price day thanks to the KV cache
+// above (concurrent first loads of a day may duplicate it — bounded,
+// and ingest aggregates make it unreachable in steady state).
+async function computeMarketPayload(env) {
   const { results: dayRows } = await env.DB.prepare(
     `SELECT DISTINCT ph.day FROM price_history ph
      JOIN cards c ON c.product_id = ph.product_id AND c.kind = 'single'
      ORDER BY ph.day`).all();
   const days = dayRows.length;
   if (days < 2) {
-    return json({
+    return {
       collecting: true, days, breadth: null,
       movers: { increases: [], decreases: [] },
       sets: { hottest: [], coldest: [] }, history: [],
-    });
+    };
   }
   const latestDay = dayRows[days - 1].day;
   const prevDay = dayRows[days - 2].day;
@@ -820,55 +995,16 @@ async function market(env) {
      JOIN sets s ON s.group_id = c.group_id
      WHERE cur.day = ?`)
     .bind(prevDay, latestDay).all();
-
-  const breadth = { up: 0, flat: 0, down: 0, total: matched.length };
-  const bySet = new Map();
-  const moverRows = [];
-  for (const r of matched) {
-    if (r.market_usd > r.prev_usd) breadth.up++;
-    else if (r.market_usd < r.prev_usd) breadth.down++;
-    else breadth.flat++;
-    if (!bySet.has(r.group_id)) {
-      bySet.set(r.group_id, { group_id: r.group_id, name: r.set_name, cur: 0, prev: 0 });
-    }
-    const agg = bySet.get(r.group_id);
-    agg.cur += r.market_usd; agg.prev += r.prev_usd;
-    if (r.market_usd >= 5) { // movers: $5+ cards only
-      moverRows.push({
-        product_id: r.product_id, name: r.name, set_name: r.set_name,
-        number: r.number, image_url: r.image_url, market_usd: r.market_usd,
-        change_pct: pctChange(r.market_usd, r.prev_usd),
-        change_usd: round2(r.market_usd - r.prev_usd),
-      });
-    }
-  }
-  const movers = {
-    increases: moverRows.filter((r) => r.change_pct > 0)
-      .sort((a, b) => b.change_pct - a.change_pct).slice(0, 10),
-    decreases: moverRows.filter((r) => r.change_pct < 0)
-      .sort((a, b) => a.change_pct - b.change_pct).slice(0, 10),
-  };
-  // Set change is value-weighted: summed latest vs summed previous day over
-  // cards priced on both days.
-  const setRows = [...bySet.values()]
-    .map((s) => ({ group_id: s.group_id, name: s.name, change_pct: pctChange(s.cur, s.prev) }))
-    .filter((s) => s.change_pct != null);
-  const sets = {
-    hottest: setRows.filter((s) => s.change_pct > 0)
-      .sort((a, b) => b.change_pct - a.change_pct).slice(0, 5),
-    coldest: setRows.filter((s) => s.change_pct < 0)
-      .sort((a, b) => a.change_pct - b.change_pct).slice(0, 5),
-  };
+  const { breadth, movers, sets } = marketAggregates(matched);
   const { results: historyRows } = await env.DB.prepare(
     `SELECT ph.day, ph.product_id, ph.cents / 100.0 AS market_usd FROM price_history ph
      JOIN cards c ON c.product_id = ph.product_id AND c.kind = 'single'
      ORDER BY ph.day, ph.product_id`).all();
-  // computeMarketIndex keys days as strings; decode day-numbers to ISO.
   for (const r of historyRows) r.day = isoDay(r.day);
-  return json({
+  return {
     collecting: false, days, breadth, movers, sets,
     history: computeMarketIndex(historyRows), // index, 100 = first priced day
-  });
+  };
 }
 
 // --- Import: preview (no writes) / confirm (transaction + undo record) / undo

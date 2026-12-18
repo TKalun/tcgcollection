@@ -15,6 +15,10 @@
 -- Set artwork provenance (2026-12-16): likewise, a DB whose sets table
 -- lacks logo_source/symbol_source/cardcorpus_id must apply
 -- migrations/003-set-artwork-provenance.sql instead of this file first.
+-- Rows-read budget (2026-12-18): likewise, an existing DB must apply
+-- migrations/004-read-optimizations.sql then 005-search-fts.sql instead
+-- of this file first (market_daily, sets.set_size, cards.search_text,
+-- cards_fts).
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,7 +70,8 @@ CREATE TABLE IF NOT EXISTS sets (
   logo_url TEXT, symbol_url TEXT,      -- TCGdex first, CardCorpus fallback; cached at ingest
   tcgdex_id TEXT,
   logo_source TEXT, symbol_source TEXT, -- 'tcgdex' | 'cardcorpus' | NULL (matches logo/symbol_url)
-  cardcorpus_id TEXT                   -- mapped CardCorpus set id, when one exists
+  cardcorpus_id TEXT,                  -- mapped CardCorpus set id, when one exists
+  set_size INTEGER                     -- singles in set, stored at ingest (gallery reads no cards)
 );
 
 CREATE TABLE IF NOT EXISTS cards (
@@ -80,10 +85,35 @@ CREATE TABLE IF NOT EXISTS cards (
   kind TEXT NOT NULL DEFAULT 'single', -- single | sealed | other
   image_url TEXT,                      -- TCGdex first, TCGplayer fallback; NULL = gap, show name tile
   image_source TEXT,                   -- 'tcgdex' | 'tcgplayer' | NULL (matches image_url)
+  search_text TEXT,                    -- lowercase haystack for FTS/LIKE search (lib.buildSearchText)
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_cards_group ON cards(group_id, kind);
 CREATE INDEX IF NOT EXISTS idx_cards_name ON cards(name);
+CREATE INDEX IF NOT EXISTS idx_cards_kind_rarity ON cards(kind, rarity);
+-- FTS5 trigram over search_text: substring search without scanning cards
+-- (D1 rows-read budget, 2026-12-18). External content; triggers keep it
+-- in sync when ingest upserts cards. Tokens <3 chars cannot trigram-
+-- match; the Worker LIKE-filters those over the FTS candidate set.
+CREATE VIRTUAL TABLE IF NOT EXISTS cards_fts USING fts5(
+  search_text, content='cards', content_rowid='product_id',
+  tokenize='trigram');
+CREATE TRIGGER IF NOT EXISTS cards_fts_ai AFTER INSERT ON cards BEGIN
+  INSERT INTO cards_fts(rowid, search_text) VALUES (new.product_id,
+    COALESCE(new.search_text, lower(new.name || ' ' || COALESCE(new.rarity, '')
+      || ' ' || COALESCE(new.number, '') || ' ' || COALESCE(new.variant, ''))));
+END;
+CREATE TRIGGER IF NOT EXISTS cards_fts_ad AFTER DELETE ON cards BEGIN
+  INSERT INTO cards_fts(cards_fts, rowid, search_text)
+    VALUES ('delete', old.product_id, old.search_text);
+END;
+CREATE TRIGGER IF NOT EXISTS cards_fts_au AFTER UPDATE OF search_text ON cards BEGIN
+  INSERT INTO cards_fts(cards_fts, rowid, search_text)
+    VALUES ('delete', old.product_id, old.search_text);
+  INSERT INTO cards_fts(rowid, search_text) VALUES (new.product_id,
+    COALESCE(new.search_text, lower(new.name || ' ' || COALESCE(new.rarity, '')
+      || ' ' || COALESCE(new.number, '') || ' ' || COALESCE(new.variant, ''))));
+END;
 
 CREATE TABLE IF NOT EXISTS prices (
   product_id INTEGER NOT NULL REFERENCES cards(product_id),
@@ -107,6 +137,16 @@ CREATE TABLE IF NOT EXISTS price_history (
   cents INTEGER NOT NULL,              -- default-finish market price, USD cents
   PRIMARY KEY (product_id, day)
 ) WITHOUT ROWID;
+
+-- Precomputed Market aggregates, one row/day, emitted by ingest from the
+-- local TCGCSV cache (breadth/movers/hottest sets/step ratio as JSON).
+-- /api/market reads these rows (tens) instead of scanning price_history
+-- (~31k rows/day of history, three scans per load before 2026-12-18).
+CREATE TABLE IF NOT EXISTS market_daily (
+  day INTEGER PRIMARY KEY,             -- days since 1970-01-01 UTC
+  step_ratio REAL NOT NULL DEFAULT 1,  -- chain-link step vs previous day
+  payload TEXT NOT NULL                -- JSON {collecting,breadth,movers,sets}
+);
 
 CREATE TABLE IF NOT EXISTS portfolio_value_history (
   portfolio_id INTEGER NOT NULL,
@@ -182,7 +222,7 @@ CREATE TABLE IF NOT EXISTS sync_state (
 );
 
 -- Applied-migration ledger. Fresh installs from this file already include
--- migrations 001+002+003's shapes, so they are recorded here; each migration file itself
+-- migrations 001-005's shapes, so they are recorded here; each migration file itself
 -- inserts the same row first and fails on the PK if re-run (or run against
 -- a fresh DB), before touching holdings.
 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -192,3 +232,5 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 INSERT OR IGNORE INTO schema_migrations (version) VALUES ('001-holdings-finish');
 INSERT OR IGNORE INTO schema_migrations (version) VALUES ('002-price-history-all-cards');
 INSERT OR IGNORE INTO schema_migrations (version) VALUES ('003-set-artwork-provenance');
+INSERT OR IGNORE INTO schema_migrations (version) VALUES ('004-read-optimizations');
+INSERT OR IGNORE INTO schema_migrations (version) VALUES ('005-search-fts');

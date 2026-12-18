@@ -633,7 +633,7 @@ const SEARCH_ALIASES = {
   sv: ["scarlet", "violet"], swsh: ["sword", "shield"],
   sm: ["sun", "moon"], xy: ["xy"],
 };
-const SEARCH_WORD_TOKENS = new Set(["v", "ex", "gx", "vmax", "vstar", "vunion"]);
+export const SEARCH_WORD_TOKENS = new Set(["v", "ex", "gx", "vmax", "vstar", "vunion"]);
 const SEARCH_FINISH_TOKENS = new Set([
   "holofoil", "reverse", "normal", "unlimited", "1st", "edition", "promo",
 ]);
@@ -736,4 +736,78 @@ export function searchTokensMatch(q, fields) {
     }
     return hay.includes(token.text);
   });
+}
+
+// --- Rows-read budget (2026-12-18: 35.6M rows read vs 5M free limit) -----
+// Market aggregates are precomputed at ingest into market_daily (one row
+// per day) and cached in KV by the Worker, so /api/market reads tens of
+// rows instead of scanning price_history three times per load.
+// matched rows: [{product_id,name,number,image_url,group_id,set_name,
+// market_usd,prev_usd}] priced on both latest and previous day (singles).
+export function marketAggregates(matched) {
+  const breadth = { up: 0, flat: 0, down: 0, total: matched.length };
+  const bySet = new Map();
+  const moverRows = [];
+  let curSum = 0, prevSum = 0;
+  for (const r of matched) {
+    if (r.market_usd > r.prev_usd) breadth.up++;
+    else if (r.market_usd < r.prev_usd) breadth.down++;
+    else breadth.flat++;
+    curSum += r.market_usd; prevSum += r.prev_usd;
+    if (!bySet.has(r.group_id)) {
+      bySet.set(r.group_id, { group_id: r.group_id, name: r.set_name, cur: 0, prev: 0 });
+    }
+    const agg = bySet.get(r.group_id);
+    agg.cur += r.market_usd; agg.prev += r.prev_usd;
+    if (r.market_usd >= 5) { // movers: $5+ cards only
+      moverRows.push({
+        product_id: r.product_id, name: r.name, set_name: r.set_name,
+        number: r.number, image_url: r.image_url, market_usd: r.market_usd,
+        change_pct: pctChange(r.market_usd, r.prev_usd),
+        change_usd: round2(r.market_usd - r.prev_usd),
+      });
+    }
+  }
+  const movers = {
+    increases: moverRows.filter((r) => r.change_pct > 0)
+      .sort((a, b) => b.change_pct - a.change_pct).slice(0, 10),
+    decreases: moverRows.filter((r) => r.change_pct < 0)
+      .sort((a, b) => a.change_pct - b.change_pct).slice(0, 10),
+  };
+  const setRows = [...bySet.values()]
+    .map((s) => ({ group_id: s.group_id, name: s.name, change_pct: pctChange(s.cur, s.prev) }))
+    .filter((s) => s.change_pct != null);
+  const sets = {
+    hottest: setRows.filter((s) => s.change_pct > 0)
+      .sort((a, b) => b.change_pct - a.change_pct).slice(0, 5),
+    coldest: setRows.filter((s) => s.change_pct < 0)
+      .sort((a, b) => a.change_pct - b.change_pct).slice(0, 5),
+  };
+  // Chain-link step for the index history: worker multiplies ratios from
+  // 100 on the first day, so ingest never needs the previous index value.
+  return { breadth, movers, sets, stepRatio: prevSum > 0 ? curSum / prevSum : 1 };
+}
+
+// One lowercase haystack per card for FTS5-trigram / LIKE search: every
+// field multi-token search matches across, incl. priced sub_types so
+// finish tokens ('reverse holofoil') hit. Stored in cards.search_text,
+// indexed by cards_fts (migration 005), maintained by ingest.
+export function buildSearchText({ name, setName, abbreviation, rarity, number, variant, subTypes }) {
+  return [name, setName, abbreviation, rarity, number, variant, ...(subTypes || [])]
+    .filter(Boolean).join(" ").toLowerCase();
+}
+
+// FTS5 trigram MATCH for a query: tokens >= 3 chars become quoted phrases
+// (substring match); shorter tokens (v, ex, xy, 21) cannot trigram-match
+// and are returned for a LIKE filter over the FTS candidate set instead.
+// Returns null when no token is long enough (caller falls back to LIKE).
+export function searchFtsQuery(q) {
+  const tokens = parseSearchQuery(q);
+  if (!tokens.length) return null;
+  const long = tokens.filter((t) => t.text.length >= 3);
+  const short = tokens.filter((t) => t.text.length < 3);
+  if (!long.length) return null;
+  const match = long
+    .map((t) => `"${t.text.replace(/"/g, '""')}"`).join(" AND ");
+  return { match, shortTokens: short, tokens };
 }
