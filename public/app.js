@@ -575,7 +575,7 @@ async function loadRarities() {
 }
 function catalogueFiltersActive() {
   return Boolean($('catalogueName').value.trim() || $('catalogueSet').value.trim() ||
-    $('catalogueNumber').value.trim() || $('catalogueRarity').value ||
+    $('catalogueRarity').value ||
     $('catalogueMinRaw').value || $('catalogueMaxRaw').value || state.catalogue.groupId);
 }
 async function loadCatalogue(reset) {
@@ -583,7 +583,7 @@ async function loadCatalogue(reset) {
   state.catalogue.loading = true;
   try {
     await Promise.all([loadSets(), loadRarities()]);
-    updateFilterBadge('catalogue', [$('catalogueSet').value, $('catalogueNumber').value,
+    updateFilterBadge('catalogue', [$('catalogueSet').value,
       $('catalogueRarity').value, $('catalogueMinRaw').value, $('catalogueMaxRaw').value].filter(Boolean).length);
     if (!catalogueFiltersActive()) {
       state.catalogue.mode = 'gallery';
@@ -603,7 +603,6 @@ async function loadCatalogue(reset) {
     const q = $('catalogueName').value.trim();
     if (q) params.set('q', q);
     if (groupId != null) params.set('groupId', groupId);
-    if ($('catalogueNumber').value.trim()) params.set('number', $('catalogueNumber').value.trim());
     if ($('catalogueRarity').value) params.set('rarity', $('catalogueRarity').value);
     const min = inputUsd('catalogueMinRaw'), max = inputUsd('catalogueMaxRaw');
     if (min != null) params.set('min', min);
@@ -2497,7 +2496,6 @@ function bindEvents() {
   // Explore
   const reloadCatalogue = debounce(() => loadCatalogue(true), 300);
   $('catalogueName').addEventListener('input', reloadCatalogue);
-  $('catalogueNumber').addEventListener('input', reloadCatalogue);
   for (const id of ['catalogueMinRaw', 'catalogueMaxRaw']) $(id).addEventListener('input', reloadCatalogue);
   $('catalogueRarity').addEventListener('change', () => loadCatalogue(true));
   $('catalogueSet').addEventListener('input', () => {
@@ -2508,7 +2506,7 @@ function bindEvents() {
   $('catalogueSet').addEventListener('blur', () => setTimeout(hideSetSuggestions, 150));
   $('catalogueFilterToggle').addEventListener('click', () => toggleGear('catalogue'));
   $('catalogueClearFilters').addEventListener('click', () => {
-    for (const id of ['catalogueName', 'catalogueSet', 'catalogueNumber', 'catalogueMinRaw', 'catalogueMaxRaw']) $(id).value = '';
+    for (const id of ['catalogueName', 'catalogueSet', 'catalogueMinRaw', 'catalogueMaxRaw']) $(id).value = '';
     $('catalogueRarity').value = '';
     state.catalogue.groupId = null; state.catalogue.setInfo = null;
     loadCatalogue(true);
