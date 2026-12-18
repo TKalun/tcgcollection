@@ -943,3 +943,31 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Same sticky top, width, left edge, gear, strip on both pages,
   desktop + mobile. Cache-bust ?v=2026-12-17g.
   test/search-bar-align.test.js.
+
+### D1 rows-read blowout fix (2026-12-18)
+- Dec 18 UTC read 35.6M rows vs 5M/day free limit; reads blocked until
+  Dec 19 00:00 UTC (Dec 18 5pm BC). Offenders: /api/market ~250k/load
+  (3 price_history scans), Explore sets gallery 60-90k, search LIKE
+  ~66k/query (COUNT + page), rarities 33k/load.
+- Market: ingest precomputes market_daily aggregates (breadth/movers/
+  sets/step ratio, one row/day); Worker serves aggregates (tens of
+  rows) with KV cache keyed by prices_updated_on in front; compute
+  fallback at most once per price day. Backfill Dec 16-17 prepared in
+  data/market-backfill-2026-12-17.sql (scripts/backfill-market.mjs,
+  matched 28,378 singles) — apply after migration 004 + read reset.
+- Sets gallery: sets.set_size stored (migration 004 + ingest); owned/
+  Set Value from holdings join only. Pre-004 fallback: KV-cached sizes
+  computed once per price day.
+- Search: FTS5 trigram over cards.search_text (migration 005, ingest
+  maintains, triggers sync), short tokens LIKE-filtered over candidates,
+  window COUNT (no separate COUNT scan), page details by id only.
+  Local measure: 'dragonite promo' 22 candidates vs 28,840 scan.
+  Pre-005 fallback: single LIKE scan, candidate ids KV-cached per
+  unique query per price day.
+- Rarities: ingest stores sync_state rarities_json (1 row); KV/distinct
+  scan once-per-day fallbacks.
+- Migrations split: 004 cheap (market_daily, set_size, rarity index),
+  005 expensive writes (search_text ~33k rewrites + trigram index) —
+  time 005 against 100k writes/day, after that day's sync lands.
+- Tests 117/117 incl. test/rows-read.test.js. No D1 access while
+  blocked; deploy via git staging, data endpoints fail until reset.
