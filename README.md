@@ -909,3 +909,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Simulations are harsher than a careful real photo; Thomas's labelled
   failing photos remain the tuning gold.
 - Tests 94/94.
+
+### Multi-token search (2026-12-17 late MST)
+- Thomas: 'dragonite promo' / 'promo dragonite' should return Dragonite
+  promos. Search is now multi-token, order-independent, AND-matched across
+  name / set name / set abbreviation / rarity / collector number / finish
+  (variant + priced sub_types), server-side in catalogueSearch via
+  lib.cardSearchSql. Quoted phrases, partial tokens, aliases (promo,
+  holo->holofoil, rh->reverse holofoil, first->1st, sv/swsh/sm), and
+  whole-word v/ex/gx/vmax/vstar so 'vaporeon v' is not a V card.
+  Ranking with a query: exact name, name-prefix, name-token hits, then
+  newest set/number; no query keeps set collector order. Client mirrors
+  (searchTokensMatch) for Portfolios tiles, Explore set text/suggestions,
+  Insight picker; Scan manual search uses the server path. Real catalogue:
+  75 Dragonite singles, 22 Dragonite promos. Tests: test/search.test.js.

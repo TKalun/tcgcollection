@@ -617,3 +617,123 @@ export function baseCardName(name) {
   }
   return n.trim();
 }
+
+// --- Multi-token card search (Thomas, 2026-12-17) --------------------------
+// 'dragonite promo' and 'promo dragonite' both mean: every token must match
+// somewhere across name / set name / set abbreviation / rarity / collector
+// number / finish (variant + priced sub_types), order-independent.
+// Quoted text is one phrase token. Partial tokens match as substrings
+// (prefix-friendly: 'drag' finds Dragonite). Short suffix tokens that would
+// substring-match everything (v, ex, gx) match as whole words in the name.
+const SEARCH_ALIASES = {
+  promos: ["promo"], promo: ["promo"],
+  holo: ["holofoil"], holographic: ["holofoil"], foil: ["holofoil"],
+  rh: ["reverse", "holofoil"],
+  first: ["1st"], "1st": ["1st"],
+  sv: ["scarlet", "violet"], swsh: ["sword", "shield"],
+  sm: ["sun", "moon"], xy: ["xy"],
+};
+const SEARCH_WORD_TOKENS = new Set(["v", "ex", "gx", "vmax", "vstar", "vunion"]);
+const SEARCH_FINISH_TOKENS = new Set([
+  "holofoil", "reverse", "normal", "unlimited", "1st", "edition", "promo",
+]);
+
+export function parseSearchQuery(q) {
+  const raw = String(q ?? "").trim().toLowerCase();
+  if (!raw) return [];
+  const tokens = [];
+  const re = /"([^"]+)"|'([^']+)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(raw)) && tokens.length < 8) {
+    const phrase = m[1] ?? m[2];
+    if (phrase != null) {
+      const p = phrase.trim().replace(/\s+/g, " ");
+      if (p) tokens.push({ text: p, phrase: true });
+      continue;
+    }
+    // Split punctuation-joined pieces: '088/198' -> 088, 198; 'v-union' -> v, union.
+    for (const piece of m[3].split(/[^a-z0-9]+/).filter(Boolean)) {
+      if (tokens.length >= 8) break;
+      const alias = SEARCH_ALIASES[piece];
+      if (alias && alias.length > 1) {
+        for (const a of alias) if (tokens.length < 8) tokens.push({ text: a, phrase: false });
+      } else {
+        tokens.push({ text: alias ? alias[0] : piece, phrase: false });
+      }
+    }
+  }
+  return tokens;
+}
+
+// SQL fragment + binds for one token against cards c / sets s (the
+// catalogueSearch join shape). Finish tokens also check priced sub_types.
+function searchTokenSql(token) {
+  const t = token.text;
+  const like = `%${escapeLike(t)}%`;
+  const parts = [];
+  const binds = [];
+  if (!token.phrase && SEARCH_WORD_TOKENS.has(t)) {
+    // Whole-word in the name, padded so 'Dragonite V' / 'Pikachu V-UNION' hit
+    // but 'Vaporeon' / 'Exeggcute' do not.
+    parts.push("(' ' || lower(c.name) || ' ') LIKE ? ESCAPE '\\'");
+    binds.push(`% ${escapeLike(t)} %`);
+    parts.push("(' ' || lower(c.name) || ' ') LIKE ? ESCAPE '\\'");
+    binds.push(`% ${escapeLike(t)}-%`);
+    if (t === "vunion") {
+      parts.push("lower(c.name) LIKE ? ESCAPE '\\'");
+      binds.push("%v-union%");
+    }
+    return { sql: `(${parts.join(" OR ")})`, binds };
+  }
+  for (const col of ["c.name", "s.name", "s.abbreviation", "c.rarity", "c.number", "c.variant"]) {
+    parts.push(`${col} LIKE ? ESCAPE '\\'`);
+    binds.push(like);
+  }
+  if (!token.phrase && SEARCH_FINISH_TOKENS.has(t)) {
+    parts.push(`EXISTS (SELECT 1 FROM prices sp WHERE sp.product_id = c.product_id
+                         AND sp.sub_type LIKE ? ESCAPE '\\')`);
+    binds.push(like);
+  }
+  return { sql: `(${parts.join(" OR ")})`, binds };
+}
+
+// { where, binds, order, orderBinds } for a query string; empty query ->
+// all empty (caller keeps its default ordering, e.g. set collector order).
+export function cardSearchSql(q) {
+  const tokens = parseSearchQuery(q);
+  if (!tokens.length) return { where: "", binds: [], order: "", orderBinds: [] };
+  const wheres = [], binds = [];
+  for (const token of tokens) {
+    const frag = searchTokenSql(token);
+    wheres.push(frag.sql);
+    binds.push(...frag.binds);
+  }
+  // Ranking: exact name first, then name starting with a token, then all
+  // tokens in the name, then newest set / collector number.
+  const joined = tokens.map((t) => t.text).join(" ");
+  const nameHits = tokens.map(() => "(c.name LIKE ? ESCAPE '\\')").join(" + ");
+  const order = `CASE WHEN lower(c.name) = ? THEN 0
+                      WHEN lower(c.name) LIKE ? ESCAPE '\\' THEN 1
+                      ELSE 2 END,
+                 (${nameHits}) DESC,
+                 (s.published_on IS NULL), s.published_on DESC, c.number`;
+  const orderBinds = [joined, `${escapeLike(tokens[0].text)}%`,
+    ...tokens.map((t) => `%${escapeLike(t.text)}%`)];
+  return { where: wheres.join(" AND "), binds, order, orderBinds };
+}
+
+// Client-side mirror for already-loaded lists (Portfolios tiles, set
+// suggestions, Insight picker). fields: array of strings to match against.
+export function searchTokensMatch(q, fields) {
+  const tokens = parseSearchQuery(q);
+  if (!tokens.length) return true;
+  const hay = fields.filter(Boolean).join(" ").toLowerCase();
+  const padded = ` ${hay} `;
+  return tokens.every((token) => {
+    if (!token.phrase && SEARCH_WORD_TOKENS.has(token.text)) {
+      return padded.includes(` ${token.text} `) || padded.includes(` ${token.text}-`)
+        || (token.text === "vunion" && hay.includes("v-union"));
+    }
+    return hay.includes(token.text);
+  });
+}

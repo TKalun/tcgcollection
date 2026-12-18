@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { searchTokensMatch } from "../src/lib.js";
 
 const root = join(fileURLToPath(new URL(".", import.meta.url)), "..", "public");
 const port = parseInt(process.argv[2] || "8791", 10);
@@ -111,8 +112,9 @@ const api = {
     { group_id: 605, name: "Jungle", published_on: "1999-06-16", logo_url: null, symbol_url: null, set_size: 64, owned_unique: 0, set_value_usd: 0 },
   ] }],
   "GET /api/catalogue/search": (url) => {
-    const q = (url.searchParams.get("q") || "").toLowerCase();
-    const list = cards.filter((c) => !q || c.name.toLowerCase().includes(q));
+    const q = url.searchParams.get("q") || "";
+    const list = cards.filter((c) => searchTokensMatch(q,
+      [c.name, c.set_name, c.number, c.rarity, c.variant]));
     return [200, { cards: list, total: list.length }];
   },
   "GET /api/catalogue/rarities": () => [200, { rarities: ["Common", "Holo Rare"] }],
