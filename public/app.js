@@ -1762,9 +1762,9 @@ async function embedScanMatches(img, cropRect) {
     const top = matches.length ? matches[0].similarity : 0;
     confidence = !matches.length
       ? { level: 'none', label: 'No enhanced match — search by name' }
-      : top >= 0.7 ? { level: 'best', label: 'Strong enhanced match — check set, number and finish' }
+      : top >= 0.7 ? { level: 'best', label: 'Strong enhanced match' }
       : top >= SCAN_EMBED_MIN_SIMILARITY
-        ? { level: 'likely', label: 'Possible enhanced match — check set, number and finish' }
+        ? { level: 'likely', label: 'Possible enhanced match' }
         : { level: 'unsure', label: 'Not sure — check the matches against your card' };
   }
   return { matches, confidence, source: 'enhanced', cardCanvas: raw.cardCanvas || null };
@@ -1811,7 +1811,7 @@ async function identifyScanEntry(entry) {
     if (!entry.card && entry.candidates.length) {
       scanStatus(['unsure', 'none', 'low'].includes(entry.confidence?.level)
         ? 'Not sure about that one — check the matches, or retake: fill the yellow corners, tap the card to focus, wait for Sharp, and tilt slightly to kill sleeve glare.'
-        : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Check set, number and finish.`);
+        : `Possible match: ${entry.candidates[0].name} — tap the scan, then tap the match to confirm.`);
       if (result.cardCanvas) tieBreakScanEntry(entry, result.cardCanvas);
     } else if (!entry.card) {
       scanStatus('No confident match — retake closer and sharper (fill the corners, tap to focus, wait for Sharp, tilt to avoid glare), or search by name.', true);
@@ -1912,7 +1912,7 @@ function renderScanSheet(entry) {
         : '';
   $('scanMatches').innerHTML = `
     <p class="scan-note"><strong>Check the match against your card.</strong>
-    Scanner matches are suggestions: tap Use this to confirm. Nothing is added until you confirm every scan.</p>
+    Scanner matches are suggestions: tap a match to confirm. Nothing is added until you confirm every scan.</p>
     <div id="scanCandidates">${candidateHtml}</div>
     <div class="scan-search-row">
       <input id="scanSearchInput" type="search" placeholder="Name, set, number — e.g. Dragonite promo" autocomplete="off"
@@ -1929,16 +1929,21 @@ function scanResultsHtml(entry, list, isCandidate) {
   if (!list || !list.length) return '';
   return list.map((c, i) => {
     const chosen = entry.card && entry.card.product_id === c.product_id;
-    return `<div class="scan-match ${chosen || (isCandidate && i === 0) ? 'best' : ''}">
+    // The whole match row is the choose control (Thomas 2026-12-19);
+    // "Use this" stays as the visual affordance inside it, as a span so
+    // there is exactly one interactive element / one trigger per row.
+    return `<button type="button" class="scan-match ${chosen ? 'chosen' : ''} ${chosen || (isCandidate && i === 0) ? 'best' : ''}"
+        data-action="scan-use" data-id="${c.product_id}" aria-pressed="${chosen}"
+        aria-label="${chosen ? 'Chosen' : 'Use'} ${esc(c.name)}${c.number ? ` number ${esc(c.number)}` : ''}${c.set_name ? ` from ${esc(c.set_name)}` : ''}">
       ${thumbImg(c)}
-      <div><span class="catalogue-name">${esc(c.name)}</span>
-        <div class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', c.variant || ''].filter(Boolean).join(' · '))}</span></div>
-        <div class="scan-market-price"><span>Raw</span><strong>${money(c.market_usd)}</strong></div></div>
+      <span class="scan-match-main"><span class="catalogue-name">${esc(c.name)}</span>
+        <span class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', c.variant || ''].filter(Boolean).join(' · '))}</span></span>
+        <span class="scan-market-price"><span>Raw</span><strong>${money(c.market_usd)}</strong></span></span>
       <span class="scan-match-side">
         ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}
-        <button type="button" class="scan-use-btn" data-action="scan-use" data-id="${c.product_id}" ${chosen ? 'disabled' : ''}>${chosen ? '✓ Chosen' : 'Use this'}</button>
-      </span></div>`;
+        <span class="scan-use-btn" aria-hidden="true">${chosen ? '✓ Chosen' : 'Use this'}</span>
+      </span></button>`;
   }).join('');
 }
 async function runScanSearch() {
@@ -1955,7 +1960,7 @@ async function runScanSearch() {
       '<p class="statistics-empty">No cards match that name — check the spelling on the card.</p>';
     $('scanNone').hidden = !(state.scanResults.length || (entry.candidates || []).length);
     $('scanMatchStatus').textContent = state.scanResults.length
-      ? `${state.scanResults.length} possible match${state.scanResults.length === 1 ? '' : 'es'} — check set, number and finish against your card.`
+      ? `${state.scanResults.length} possible match${state.scanResults.length === 1 ? '' : 'es'}.`
       : '';
   } catch (e) { $('scanMatchStatus').textContent = e.message; }
 }
@@ -2343,7 +2348,7 @@ function resetScan(message) {
 async function scanAddAll(portfolioId) {
   const unidentified = state.scan.filter((e) => !e.card);
   if (unidentified.length) {
-    $('scanAddAllNote').textContent = `${unidentified.length} scan${unidentified.length === 1 ? ' is' : 's are'} still unconfirmed — tap each one in the album and Use this on its match before adding all. Scanner suggestions are never added automatically.`;
+    $('scanAddAllNote').textContent = `${unidentified.length} scan${unidentified.length === 1 ? ' is' : 's are'} still unconfirmed — tap each one in the album and tap its match before adding all. Scanner suggestions are never added automatically.`;
     return false;
   }
   // Aggregate additions per product/condition, merge with existing holdings,
@@ -3366,7 +3371,7 @@ async function onActionClick(e) {
         entry.tieBreak = null;
         renderScanSheet(entry);
         renderScanAlbum();
-        $('scanMatchStatus').textContent = `Identified as ${card.name} — check set, number and finish against your card.`;
+        $('scanMatchStatus').textContent = ''; // no identified-as line (Thomas 2026-12-19)
       }
       break;
     }

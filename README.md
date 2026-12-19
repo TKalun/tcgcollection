@@ -1363,3 +1363,16 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   no-IntersectionObserver fallback. Re-entering Explore no longer
   re-appends the current page. Cache-bust ?v=2026-12-19l.
   No D1 writes.
+
+### Scan match row tappable, wording trimmed (2026-12-19)
+- Thomas: remove "- check set, number and finish" in scan match;
+  press whole card-match area to choose instead of just Use this.
+- Removed phrase from enhanced/hash confidence labels (now "Strong
+  enhanced match" / "Possible enhanced match" / "Likely match"),
+  possible-match status, search-results count, identified status.
+  Sheet note now "tap a match to confirm".
+- Whole match row is one native button (keyboard Enter/Space,
+  aria-pressed, chosen row teal + "✓ Chosen"); Use this remains as
+  visual span inside, single trigger, condition/photo unaffected.
+- Identified-as status line removed entirely (screenshot clarification);
+  number/symbol readout footer kept. Cache-bust ?v=2026-12-19n. No D1 writes.
