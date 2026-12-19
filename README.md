@@ -1019,3 +1019,50 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   corrupt/partial index evicted + one retry). Progress throttled
   (200 ms emit / 250 ms render), panel DOM skipped off Scan page,
   overall byte counts. Total download ~48 MB. Cache-bust ?v=2026-12-18c.
+
+### Daily sync 2026-12-18 + migration 004 (interim job, 2026-12-18 evening BC)
+- Pre-check: prices_updated_on/history_latest_on = 2026-12-17, ledger
+  001-003 only. Ingest `--date=2026-12-18 --changed-only
+  --prev-date=2026-12-17` (TCGCSV fetched once; TCGdex/CardCorpus cache
+  seeded from Dec 17 after TCGdex fetch failures — changed-only emits no
+  sets/cards). 54,606 rows emitted: changed prices + 30,965 history rows
+  (day 20805) + market_daily (matched 28,377, stepRatio 0.999086) +
+  sync_state. One brand-new product folded in as a catalogue row like
+  Dec 17: 739399 Pitch Black Fun Pack (sealed, group 24688, unpriced, no
+  price/history rows) -> `data/sync-2026-12-18.sql`.
+- Local validation: backup + 002 + sync16 + 003 + CardCorpus fill +
+  sync17 replica, then 004 (223 changes), market backfill (3), sync18
+  (54,607 changes); FK clean, rerun = 5 changes (market_daily +
+  sync_state guards), prices/history dated 2026-12-18, cards 33,127.
+- Applied to staging D1 `kalun-tcg` as ONE import (004 + backfill +
+  sync18, in that order): status complete, 559 queries, 54,833 changes,
+  87,982 rows_written of the 100k UTC-day budget, size_after
+  15,675,392. Verified: prices_updated_on/history_latest_on =
+  2026-12-18, ledger includes 004, market_daily days 20803-20805,
+  price_history day 20805 = 30,965 rows (3 days of history), cards
+  33,127, no NULL set_size. Production untouched, no deploy/push.
+- Migration 005 NOT applied — write budget: locally it costs 103,535
+  row changes (33,127 search_text rewrites + ~70,407 FTS trigram shadow
+  writes for 28,848 singles), i.e. over the 100k/day free cap on its own
+  before D1 index metering (tonight's import metered 87,982
+  rows_written for 54,833 changes), and tonight only ~12k remained
+  after the sync. It cannot land in one shot on a sync day, nor alone.
+  Needs a split plan (e.g. populate search_text one UTC day, build the
+  FTS index under a build name in chunks across days, rename last —
+  Worker uses cards_fts as soon as it exists, so a partial index under
+  the real name would return incomplete search). Until then the
+  Worker's LIKE + KV-cache fallback covers search.
+
+### Scanner beta tags removed, download text to bottom (2026-12-18 night MST)
+- Thomas: "remove the beta tags for scanner. And move the Scanner
+  download text to the botom". Removed every scanner beta label:
+  Scan heading badge, Scan note, matches-sheet note, match status
+  lines, enhanced scanner panel title, Info (How it works + Your
+  data). No other beta labels existed. Check-the-match wording kept
+  without "Beta".
+- Scanner download text (standard scanner ready/preparing line +
+  enhanced scanner auto-download panel with progress/ready/error)
+  moved from above the camera stage to the bottom of the Scan page:
+  below the camera panel, above the sticky album bar, scrolling
+  with the page (`.scan-download-bottom`). Progress behaviour
+  unchanged. Cache-bust ?v=2026-12-18d. Tests 141/141.
