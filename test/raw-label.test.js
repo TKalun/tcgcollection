@@ -23,9 +23,9 @@ test("card NM price surfaces say Raw", () => {
 test("aggregate Market names are kept", () => {
   assert.match(html, /<span>Market<\/span>/); // nav
   assert.match(app, /<h2>Market Index<\/h2>/);
-  assert.match(app, /<h2>Market Movers<\/h2>/);
-  assert.match(app, /<h2>Market movers<\/h2>/);
-  assert.match(app, /Market Value - /); // portfolio comparison total
+  assert.match(app, /aria-label=\"Market Movers\"/);
+  assert.match(app, /aria-label=\"Market movers\"/);
+  assert.match(app, /Market Value <\/span>/); // portfolio comparison total
 });
 
 test("card detail names Raw's default finish without duplicating its chip", () => {

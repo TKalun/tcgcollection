@@ -53,7 +53,7 @@ test("scan finish: row only for multi-finish chosen card", () => {
   assert.match(app, /\$\('scanFinishWrap'\)\.hidden = !finishOptions\.length/);
   // Finish row sits under the condition selector in the sheet.
   assert.ok(html.indexOf('id="scanConditionWrap"') < html.indexOf('id="scanFinishWrap"'));
-  assert.ok(html.indexOf('id="scanFinishWrap"') < html.indexOf('id="scanEntryPhoto"'));
+  assert.ok(html.indexOf('id="scanEntryPhoto"') < html.indexOf('id="scanConditionWrap"')); // photo beside heading (compact)
 });
 
 test("scan finish: chips carry label + Raw price, default pre-selected", () => {
@@ -121,9 +121,8 @@ test("scan finish: album chip + chosen match price follow finish", () => {
 test("scan finish: hint chip on match row before choosing", () => {
   // Exactly two finishes: names the other finish with its Raw price.
   assert.equal(helpers.scanFinishHintHtml(surskit),
-    '<span class="scan-finish-hint">+ Reverse Holofoil $0.33 <span class="cur-code">CAD</span></span>');
-  // Chosen non-default finish: hint names the remaining finish instead.
-  assert.match(helpers.scanFinishHintHtml(surskit, "Reverse Holofoil"), /\+ Normal \$0\.16/);
+    '<span class="scan-finish-hint">Also: Reverse Holofoil $0.33 <span class="cur-code">CAD</span></span>');
+  // Chosen row shows no hint at all (call site guards on chosen).
   // Three or more: count only. Single finish: no hint.
   const three = { ...surskit, finishes: [...surskit.finishes,
     { finish: "Holofoil", sub_type: "Holofoil", market_usd: 0.5, is_default: false }] };
@@ -133,7 +132,7 @@ test("scan finish: hint chip on match row before choosing", () => {
   assert.equal(helpers.scanFinishHintHtml(null), "");
   // Rendered under the price inside the whole-row choose button, as a
   // span (not a nested button), in candidate and search rows alike.
-  assert.match(app, /scan-market-price[\s\S]*?\$\{scanFinishHintHtml\(c, chosen \? \(entry\.finish \|\| ''\) : ''\)\}<\/span>/);
+  assert.match(app, /scan-market-price[\s\S]*?\$\{chosen \? '' : scanFinishHintHtml\(c\)\}<\/span>/);
   assert.doesNotMatch(app, /<button[^>]*scan-finish-hint/);
   assert.match(css, /\.scan-finish-hint\{display:inline-block; margin-top:7px; padding:3px 10px;/);
   assert.match(css, /\.scan-finish-hint\{[^}]*border:1px solid var\(--accent-border\); border-radius:999px;/);

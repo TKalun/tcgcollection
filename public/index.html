@@ -8,14 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-19r">
+<link rel="stylesheet" href="styles.css?v=2026-12-19s">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
 <div class="auth-gate" id="authGate">
   <div class="auth-card">
     <div class="auth-brand"><span class="wordmark-main">Kalun <span>TCG</span></span><span class="wordmark-sub">Collection</span></div>
-    <p class="auth-note">Your private card collection tracker.</p>
     <a class="auth-signin" href="/api/auth/google">Sign in with Google</a>
     <p class="auth-invite">Invite-only — only allowlisted Google accounts can sign in.</p>
     <p class="auth-status" id="authStatus" role="status"></p>
@@ -163,7 +162,7 @@
 
   <div class="bottom-actions">
     <div class="toolbar">
-      <button id="exportBtn" type="button">Export filtered view (CSV)</button>
+      <button id="exportBtn" type="button">Export CSV</button>
       <span class="prices-updated" id="pricesUpdated">Prices updated —</span>
     </div>
     <p id="status" role="status"></p>
@@ -231,25 +230,25 @@
           <div class="scan-focus-ring" id="scanFocusRing" hidden aria-hidden="true"></div>
           <p class="scan-sharpness" id="scanSharpness" hidden role="status" aria-live="polite"></p>
         </div>
-        <div class="scan-actions">
+        <div class="scan-actions" id="scanActions">
           <button type="button" class="primary scan-open-btn" id="scanStartCamera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14" r="3.6"/></svg><span>Open camera</span></button>
           <div class="scan-camera-controls" id="scanCameraControls" hidden>
             <button type="button" class="scan-icon-btn" id="scanTorch" aria-pressed="false" aria-label="Torch" title="Torch"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g transform="rotate(-35 12 12)"><path d="M6.5 2.5h11L16 8H8L6.5 2.5Z"/><path d="M9.2 8h5.6v11.2a2.3 2.3 0 0 1-2.3 2.3h-1a2.3 2.3 0 0 1-2.3-2.3V8Z"/><rect x="10.9" y="11" width="2.2" height="4.6" rx="1.1" fill="#3a3a3c"/></g></svg></button>
             <button type="button" class="scan-capture-btn" id="scanCapture" aria-label="Take photo" title="Take photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
             <button type="button" class="scan-icon-btn" id="scanStopCamera" aria-label="Cancel camera" title="Cancel camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
           </div>
-          <button type="button" id="scanCameraAppBtn">Use phone camera app</button>
+          <button type="button" id="scanCameraAppBtn">Phone camera app</button>
           <button type="button" id="scanUploadBtn">Upload a photo</button>
         </div>
         <input type="file" id="scanCaptureInput" accept="image/*" capture="environment" hidden aria-label="Take a card photo with the phone camera app">
         <input type="file" id="scanUploadInput" accept="image/*" hidden aria-label="Upload a card photo">
-        <p class="scan-status" id="scanStatus" role="status" aria-live="polite">Camera opens automatically — or use Use phone camera app / Upload a photo.</p>
+        <p class="scan-status" id="scanStatus" role="status" aria-live="polite">Camera opens automatically.</p>
       </section>
       <div class="scan-download-bottom">
         <div class="scan-index-bar" id="scanIndexBar" role="status" aria-live="polite"></div>
         <div class="scan-embed-panel" id="scanEmbedPanel">
-          <p class="scan-embed-title" id="scanEmbedTitle">Enhanced scanner — downloads automatically once (~55 MB, best on Wi-Fi), then stays cached on this device. Better on sleeved/toploader cards, and checks the card number and set symbol to tell reprints apart.</p>
-          <p class="scan-embed-note" id="scanEmbedNote">The standard scanner works right away either way, and stays as the fallback. The enhanced scanner runs on this device — photos are still never uploaded.</p>
+          <p class="scan-embed-title" id="scanEmbedTitle">Enhanced scanner downloading (~55 MB) — standard scanner works meanwhile.</p>
+          <p class="scan-embed-note" id="scanEmbedNote" hidden></p>
           <div class="scan-embed-progress" id="scanEmbedProgress" hidden>
             <progress id="scanEmbedProgressBar" max="100" value="0" aria-label="Enhanced scanner download progress"></progress>
             <span id="scanEmbedProgressText" role="status" aria-live="polite"></span>
@@ -262,7 +261,7 @@
       <div class="scan-album" id="scanAlbum" aria-label="Scanned cards album"></div>
       <div class="scan-reset-col">
         <p class="scan-total" id="scanTotal" aria-live="polite">Total - <span class="scan-total-value">$0.00 <span class="cur-code">USD</span></span></p>
-        <button type="button" class="scan-reset-btn" id="scanResetBtn" aria-haspopup="dialog" disabled>Reset scan</button>
+        <button type="button" class="scan-reset-btn" id="scanResetBtn" aria-haspopup="dialog" disabled aria-label="Reset scan">Reset</button>
         <button type="button" class="primary scan-add-all-btn" id="scanAddAllBtn" aria-haspopup="dialog" aria-label="Add all scanned cards to a portfolio" disabled>Add all</button>
       </div>
     </div>
@@ -285,7 +284,7 @@
         <li><strong>Portfolios</strong> are card trackers: group the cards you own or want to follow, set quantities, and see each portfolio's total value. Every portfolio can be renamed or deleted from the Portfolios drawer; the padlock at the top right of its rename popup locks it, hiding its delete button until you unlock it, and deleting asks whether its cards move to another portfolio or are removed.</li>
         <li><strong>Import</strong> brings portfolios in from Collectr — paste a public Showcase link (no PRO needed) and choose which public portfolios to import, or upload a Collectr PRO CSV — from the Import button in the Portfolios drawer. Nothing is added until you confirm the preview, and an import can be undone. Pokémon raw singles import; other games and graded/sealed rows are reported as skipped or unsupported.</li>
         <li><strong>Explore</strong> is the catalogue: browse the set gallery (newest first) or search across sets — search words can be in any order, such as “dragonite promo” or “promo dragonite”. More cards load automatically as you reach the bottom, and ← All sets returns to the first set. Progress and Set Value reflect the current portfolio; Set Value counts each distinct owned card’s Raw price once, not once per copy.</li>
-        <li><strong>Scan</strong> builds an album from card photos. The camera opens when you enter Scan (cancel is respected for that visit), asks for the highest rear-camera resolution your browser offers, and keeps the sharpest of several frames when you take a photo. Matches are suggested on your phone, or search by name in the matches sheet. Tap anywhere on a match row to choose it. A hint such as “+ Reverse Holofoil” shows another finish is available before you choose; after choosing, set that scan’s condition and, when offered, finish in the sheet. The enhanced scanner also checks the printed card number and set symbol/code separately to re-rank look-alike reprints, showing what it read — or that it couldn’t — at the bottom of the sheet. Nothing is added until you use Add all and choose a portfolio.</li>
+        <li><strong>Scan</strong> builds an album from card photos. The camera opens when you enter Scan (cancel is respected for that visit), asks for the highest rear-camera resolution your browser offers, and keeps the sharpest of several frames when you take a photo. Matches are suggested on your phone, or search by name in the matches sheet. Tap anywhere on a match row to choose it. A hint such as “Also: Reverse Holofoil” shows another finish is available before you choose; after choosing, set that scan’s condition and, when offered, finish in the sheet. The enhanced scanner also checks the printed card number and set symbol/code separately to re-rank look-alike reprints, showing what it read — or that it couldn’t — at the bottom of the sheet. Nothing is added until you use Add all and choose a portfolio.</li>
         <li><strong>Insight</strong> summarises the portfolios you select: Value, Market Movers, Portfolio comparison, Top holdings and Sets.</li>
         <li><strong>Market</strong> looks beyond your portfolios at singles priced $5+: a Market Index, breadth (how many are up, flat or down), movers, and hottest/coldest sets. History builds one day at a time, so longer ranges fill in as daily prices accumulate.</li>
       </ul>
@@ -340,7 +339,6 @@
   </div>
   <button type="button" class="primary drawer-import-btn" id="drawerImportBtn" aria-haspopup="dialog">Import from Collectr</button>
   <p class="drawer-status" id="drawerStatus" role="status"></p>
-  <p class="note" id="drawerNote">Tap a portfolio to view it. The Current portfolio is where Explore quantities and Scan's Add all start. Every portfolio can be renamed or deleted; the padlock at the top right of the rename popup locks a portfolio so its × delete button is hidden. Tap ✎ beside a portfolio to rename it or lock/unlock it, or Edit order to reorder portfolios with the ↑ ↓ buttons.</p>
 </aside>
 
 <div class="confirm-backdrop" id="deleteListConfirm" hidden>
@@ -385,9 +383,7 @@
   <section class="confirm-dialog scan-add-all-dialog" role="dialog" aria-modal="true" aria-labelledby="scanAddAllTitle" aria-describedby="scanAddAllText">
     <h2 id="scanAddAllTitle">Add all to portfolio</h2>
     <p id="scanAddAllText"></p>
-    <label>Portfolio
-      <select id="scanAddAllList" aria-label="Portfolio to add all scanned cards to"></select>
-    </label>
+    <select id="scanAddAllList" aria-label="Portfolio to add all scanned cards to"></select>
     <p class="scan-add-all-note" id="scanAddAllNote"></p>
     <div class="confirm-actions">
       <button id="scanAddAllYes" class="primary" type="button">Add</button>
@@ -427,7 +423,6 @@
 <div class="confirm-backdrop" id="scopePicker" hidden>
   <section class="confirm-dialog scope-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="scopePickerTitle">
     <h2 id="scopePickerTitle">Choose portfolios</h2>
-    <p>Insight combines every portfolio you select. Changes apply straight away.</p>
     <input id="scopePickerSearch" class="scope-picker-search" type="search" placeholder="Search portfolios" aria-label="Search portfolios" autocomplete="off">
     <div class="scope-picker-tools">
       <span class="scope-picker-count" id="scopePickerCount" role="status"></span>
@@ -459,9 +454,12 @@
   <button type="button" class="scan-sheet-close" id="scanSheetClose" aria-label="Close matches"><span class="close-label">Close</span>×</button>
   <div class="scan-matches-head">
     <h2 id="scanMatchesHeading" tabindex="-1">Matches</h2>
+    <figure class="scan-entry-photo" id="scanEntryPhoto" hidden>
+      <img id="scanEntryPhotoImg" alt="Your photo for the selected scan">
+    </figure>
   </div>
   <div class="condition-chooser-wrap" id="scanConditionWrap" hidden>
-    <span class="condition-chooser-label" id="scanConditionLabel">Condition for this scan</span>
+    <span class="condition-chooser-label" id="scanConditionLabel">Condition</span>
     <div class="condition-chooser" role="radiogroup" aria-labelledby="scanConditionLabel">
       <button type="button" role="radio" aria-checked="true" data-scan-condition="NM" aria-label="Near Mint, 100% of Raw">NM</button>
       <button type="button" role="radio" aria-checked="false" data-scan-condition="LP" aria-label="Lightly Played, 85% of Raw">LP</button>
@@ -475,23 +473,19 @@
     <span class="condition-chooser-label" id="scanFinishLabel">Finish</span>
     <div class="scan-finish-chooser" id="scanFinishChooser" role="radiogroup" aria-labelledby="scanFinishLabel"></div>
   </div>
-  <figure class="scan-entry-photo" id="scanEntryPhoto" hidden>
-    <img id="scanEntryPhotoImg" alt="Your photo for the selected scan">
-    <figcaption>Your photo</figcaption>
-  </figure>
   <div class="scan-matches" id="scanMatches"></div>
   <p class="catalogue-status" id="scanMatchStatus" role="status" aria-live="polite"></p>
-  <p class="scan-none" id="scanNone" hidden>None of these look right? Try a different name search above, or <a href="#catalogue">search Explore</a> by name, set and number instead.</p>
+  <p class="scan-none" id="scanNone" hidden>None right? Search above or in <a href="#catalogue">Explore</a>.</p>
 </section>
 
 <div class="detail-backdrop" id="detailBackdrop"></div>
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-19r"></script>
-<script src="scan-match.js?v=2026-12-19r"></script>
-<script src="scan-embed.js?v=2026-12-19r"></script>
-<script src="scan-ocr.js?v=2026-12-19r"></script>
-<script src="app.js?v=2026-12-19r"></script>
+<script src="showcase-slice.js?v=2026-12-19s"></script>
+<script src="scan-match.js?v=2026-12-19s"></script>
+<script src="scan-embed.js?v=2026-12-19s"></script>
+<script src="scan-ocr.js?v=2026-12-19s"></script>
+<script src="app.js?v=2026-12-19s"></script>
 </body>
 </html>
