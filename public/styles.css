@@ -1465,14 +1465,16 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 .scan-camera-controls{display:flex; align-items:center; justify-content:space-between;
   gap:12px; flex:1 1 100%; width:100%; max-width:340px; margin:0 auto}
 .scan-camera-controls[hidden]{display:none!important}
-.scan-actions .scan-icon-btn{flex:0 0 48px; width:48px; height:48px; min-height:48px;
+.scan-actions .scan-icon-btn{flex:0 0 48px; flex-shrink:0; width:48px; height:48px; min-height:48px;
+  aspect-ratio:1; box-sizing:border-box;
   border:none; border-radius:50%; padding:0; display:grid; place-items:center;
   background:#3a3a3c; color:#c7c7cc}
 .scan-icon-btn svg{width:22px; height:22px; display:block}
 #scanTorch svg{width:24px; height:24px}
 .scan-icon-btn.scan-btn-invisible{visibility:hidden}
 #scanTorch[aria-pressed="true"]{background:var(--accent); color:#000}
-.scan-actions .scan-capture-btn{flex:0 0 80px; width:80px; height:80px; min-height:80px;
+.scan-actions .scan-capture-btn{flex:0 0 80px; flex-shrink:0; width:80px; height:80px; min-height:80px;
+  aspect-ratio:1; box-sizing:border-box;
   border-radius:50%; border:3px solid #000; outline:3px solid #ffd400; outline-offset:-9px;
   background:#ffd400; color:#000; padding:0; display:grid; place-items:center;
   box-shadow:0 0 0 3px #ffd400; cursor:pointer}
@@ -1875,8 +1877,8 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   .scan-placeholder span{max-width:22ch}
   .scan-actions button{flex-basis:calc(50% - 5px)}
   .scan-actions button.primary{flex-basis:100%}
-  .scan-actions .scan-icon-btn{flex:0 0 48px}
-  .scan-actions .scan-capture-btn{flex:1 1 auto}
+  .scan-actions .scan-icon-btn{flex:0 0 48px; flex-shrink:0}
+  .scan-actions .scan-capture-btn{flex:0 0 80px; flex-shrink:0}
   .qty-stepper button{width:36px}
   .qty-stepper button.qty-stepper-value{width:44px}
   /* The sort bar stays one even row of four (Card / Qty / Total /

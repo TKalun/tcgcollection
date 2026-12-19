@@ -123,9 +123,14 @@ test("camera controls: torch left, circle shutter centre, cancel right (mockup v
   // Torch icon is a drawn SVG flashlight, not an emoji.
   assert.doesNotMatch(row, /🔦/);
   assert.match(css, /\.scan-camera-controls\{display:flex; align-items:center; justify-content:space-between;/);
-  assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; width:48px; height:48px; min-height:48px;/);
+  assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; flex-shrink:0; width:48px; height:48px; min-height:48px;\n  aspect-ratio:1; box-sizing:border-box;/);
   assert.match(css, /background:#3a3a3c; color:#c7c7cc/);
-  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:0 0 80px; width:80px; height:80px; min-height:80px;/);
+  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:0 0 80px; flex-shrink:0; width:80px; height:80px; min-height:80px;\n  aspect-ratio:1; box-sizing:border-box;/);
+  // Mobile regression (Thomas 2026-12-18: shutter oval on mobile): the
+  // phone media query must not let the shutter grow (was flex:1 1 auto).
+  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:0 0 80px; flex-shrink:0\}/);
+  assert.doesNotMatch(css, /\.scan-capture-btn\{flex:1/);
+  assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; flex-shrink:0\}/);
   assert.match(css, /border:3px solid #000; outline:3px solid #ffd400; outline-offset:-9px;/);
   assert.match(css, /background:#ffd400; color:#000;/);
   assert.match(css, /box-shadow:0 0 0 3px #ffd400/);
