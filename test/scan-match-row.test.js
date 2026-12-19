@@ -13,7 +13,7 @@ test("scan match: no check set/number/finish wording in scan flow", () => {
   assert.match(app, /label: 'Strong enhanced match'/);
   assert.match(app, /label: 'Possible enhanced match'/);
   assert.match(scanMatch, /label: "Likely match"/);
-  assert.match(app, /Identified as \$\{card\.name\}\./);
+  assert.doesNotMatch(app, /Identified as/);
 });
 
 test("scan match: whole row is the single choose button", () => {

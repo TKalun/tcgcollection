@@ -3371,7 +3371,7 @@ async function onActionClick(e) {
         entry.tieBreak = null;
         renderScanSheet(entry);
         renderScanAlbum();
-        $('scanMatchStatus').textContent = `Identified as ${card.name}.`;
+        $('scanMatchStatus').textContent = ''; // no identified-as line (Thomas 2026-12-19)
       }
       break;
     }

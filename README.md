@@ -1374,4 +1374,5 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
 - Whole match row is one native button (keyboard Enter/Space,
   aria-pressed, chosen row teal + "✓ Chosen"); Use this remains as
   visual span inside, single trigger, condition/photo unaffected.
-- Cache-bust ?v=2026-12-19m. No D1 writes.
+- Identified-as status line removed entirely (screenshot clarification);
+  number/symbol readout footer kept. Cache-bust ?v=2026-12-19n. No D1 writes.
