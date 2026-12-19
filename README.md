@@ -1342,3 +1342,10 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   steady…" meanwhile). ImageCapture still used only when stream long
   side <1920 (materially higher sensor res); at 1080p+ burst wins.
 - Cache-bust ?v=2026-12-19j. No D1 writes.
+
+### Explore: All sets returns to first set (2026-12-19)
+- Thomas: the back-to-all-sets button should also move back up to
+  the first set. backToSets now awaits the gallery render, then
+  scrolls to page top (sticky search offset natural, first set
+  fully visible mobile/desktop). Cache-bust ?v=2026-12-19k.
+  No D1 writes.

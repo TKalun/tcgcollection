@@ -696,11 +696,16 @@ function openSet(groupId) {
   loadCatalogue(true);
   window.scrollTo({ top: 0 });
 }
-function backToSets() {
+async function backToSets() {
   state.catalogue.groupId = null;
   state.catalogue.setInfo = null;
   $('catalogueSet').value = '';
-  loadCatalogue(true);
+  await loadCatalogue(true);
+  // Thomas: returning to all sets lands at the first set (page top),
+  // not wherever the set's cards were scrolled to. Scrolling after the
+  // gallery renders keeps the sticky search/header offset natural, so
+  // the first set is fully visible on mobile and desktop.
+  window.scrollTo({ top: 0 });
 }
 function renderSetSuggestions() {
   const box = $('catalogueSetSuggestions');
