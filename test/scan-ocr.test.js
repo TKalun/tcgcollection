@@ -152,17 +152,26 @@ test("readout: symbol shows set + image only when confident, never against numbe
 
 test("UI wiring: readout footer, checking state, cleared on re-pick", () => {
   assert.match(app, /scanTieBreakReadoutHtml\(entry\)/);
-  assert.match(app, /Checking card number and set symbol\/code/);
-  assert.match(app, /Couldn’t read the card number or set symbol\/code — check the printing before adding/);
-  assert.match(app, /Read number:/);
+  // Separate line per check, so only-one-failed is obvious.
+  assert.match(app, /<p>Card number: checking…<\/p>/);
+  assert.match(app, /<p>Set symbol\/code: checking…<\/p>/);
+  assert.match(app, /Card number: \$\{esc\(r\.number\)\}/);
+  assert.match(app, /'Card number: couldn’t read'/);
   assert.match(app, /Set symbol:/);
+  assert.match(app, /Set code:/);
+  assert.match(app, /'Set symbol\/code: couldn’t read'/);
+  assert.match(app, /<p>\$\{number\}<\/p><p>\$\{symbol\}<\/p>/);
+  assert.doesNotMatch(app, /Read number:/);
+  // Number result shows while symbol check still runs.
+  assert.match(app, /symbolChecking: true/);
+  assert.match(app, /'Set symbol\/code: checking…'/);
   // Footer sits after the search results, at the bottom of the sheet.
   assert.ok(app.indexOf('id="scanResults"') <
             app.indexOf("${scanTieBreakReadoutHtml(entry)}"));
   // Cleared when a card is chosen and on a fresh identify; only the
   // enhanced tie-breaker path sets it (hash/manual never do).
   assert.match(app, /entry\.card = card;\s+entry\.tieBreak = null;/);
-  assert.equal((app.match(/entry\.tieBreak =(?!=)/g) || []).length, 5);
+  assert.equal((app.match(/entry\.tieBreak =(?!=)/g) || []).length, 6);
 });
 
 test("real photo regression: Absol 063/094 tight zone + padding reads number", () => {

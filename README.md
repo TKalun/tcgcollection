@@ -1235,3 +1235,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   (no portfolio) renders empty section as before. Section margins
   no longer clear the close button (16px 0 both breakpoints).
   Cache-bust ?v=2026-12-19d.
+
+### Scanner readout: separate number and symbol/code lines (2026-12-19)
+- Thomas: "seperate the symbol and number check on the scan? this
+  way i know if only 1 fails to read". Matches-sheet footer is now
+  two lines, one per check: "Card number: 063/094" / "Card number:
+  couldn't read", then "Set symbol: [img] <set>" / "Set code: PFL
+  (<set>)" / "Set symbol/code: couldn't read"; both-failed keeps a
+  "Check the printing before adding." line. While running each line
+  shows its own "checking…": number finalizes after OCR while the
+  symbol check still runs. Symbol matching now also runs when the
+  number promoted but no set code was read, so the second line
+  reports a check that actually happened; a symbol-step failure
+  preserves the number result. Truthfulness rules unchanged.
+  Cache-bust ?v=2026-12-19e. Tests 162/162. No D1 writes.
