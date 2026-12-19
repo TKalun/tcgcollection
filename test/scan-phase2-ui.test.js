@@ -108,7 +108,7 @@ test("scan-embed: built-in manifest without KV; missing KV file is 503", async (
 /* ---------- Scan page auto-download panel ---------- */
 test("UI: auto-download panel copy, progress bar, no download button/cancel", () => {
   assert.match(html, /id="scanEmbedPanel"/);
-  assert.match(html, /Enhanced scanner \(beta\) — downloads automatically once \(~48 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
+  assert.match(html, /Enhanced scanner — downloads automatically once \(~48 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
   // Thomas 2026-12-18: auto download — no tap-to-download gate.
   assert.doesNotMatch(html, /scanEmbedDownload/);
   assert.doesNotMatch(html, /Download enhanced scanner/);
@@ -116,13 +116,23 @@ test("UI: auto-download panel copy, progress bar, no download button/cancel", ()
   assert.match(html, /<progress id="scanEmbedProgressBar"/);
   assert.match(html, /id="scanEmbedProgressText"/);
   // Standard scanner works regardless; photos stay on-device.
-  assert.match(html, /standard scanner above works right away either way/);
+  assert.match(html, /standard scanner works right away either way/);
   assert.match(html, /photos are still never uploaded/);
   // ScanEmbed API has no abort, so no cancel control is offered.
   assert.doesNotMatch(html, /scanEmbedCancel/);
   assert.match(css, /\.scan-embed-panel\{/);
   assert.match(css, /\.scan-embed-progress progress\{/);
   assert.match(css, /\.scan-embed-panel\.ready \.scan-embed-status\{/);
+  // Thomas 2026-12-18: no beta tags for the scanner, and the scanner
+  // download text sits at the bottom — below the camera panel/status,
+  // above the sticky album bar.
+  assert.doesNotMatch(html, /beta/i);
+  assert.doesNotMatch(app, /beta/i);
+  const order = ['id="scanStatus"', 'class="scan-download-bottom"',
+    'id="scanIndexBar"', 'id="scanEmbedPanel"', 'class="scan-reset-bar"']
+    .map((s) => html.indexOf(s));
+  assert.ok(order.every((i) => i > -1), order.join(","));
+  assert.ok(order.every((v, i) => i === 0 || order[i - 1] < v), order.join(","));
 });
 
 test("UI: scan-embed.js loads before app.js, one cache-bust version for all", () => {

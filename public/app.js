@@ -1245,7 +1245,7 @@ function renderMarket() {
     </section>`;
 }
 
-/* ---------- Scan (Beta: on-device hash matching + name-search fallback) ---------- */
+/* ---------- Scan (on-device matching + name-search fallback) ---------- */
 function scanStatus(msg, isError) {
   const el = $('scanStatus');
   el.textContent = msg;
@@ -1589,7 +1589,7 @@ async function identifyScanEntry(entry) {
     if (!entry.card && entry.candidates.length) {
       scanStatus(['unsure', 'none', 'low'].includes(entry.confidence?.level)
         ? 'Not sure about that one — check the matches, or retake: fill the yellow corners, tap the card to focus, wait for Sharp, and tilt slightly to kill sleeve glare.'
-        : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Beta: check set, number and finish.`);
+        : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Check set, number and finish.`);
     } else if (!entry.card) {
       scanStatus('No confident match — retake closer and sharper (fill the corners, tap to focus, wait for Sharp, tilt to avoid glare), or search by name.', true);
     }
@@ -1688,7 +1688,7 @@ function renderScanSheet(entry) {
            <p class="statistics-empty">Retake tips: fill the yellow corners, tap the card to focus, wait for the Sharp label, plain background, and tilt a sleeved/toploader card slightly so light does not bounce into the lens.</p>`
         : '';
   $('scanMatches').innerHTML = `
-    <p class="scan-beta-note"><strong>Beta — check the match against your card.</strong>
+    <p class="scan-note"><strong>Check the match against your card.</strong>
     Scanner matches are suggestions: tap Use this to confirm. Nothing is added until you confirm every scan.</p>
     <div id="scanCandidates">${candidateHtml}</div>
     <div class="scan-search-row">
@@ -1730,7 +1730,7 @@ async function runScanSearch() {
       '<p class="statistics-empty">No cards match that name — check the spelling on the card.</p>';
     $('scanNone').hidden = !(state.scanResults.length || (entry.candidates || []).length);
     $('scanMatchStatus').textContent = state.scanResults.length
-      ? `${state.scanResults.length} possible match${state.scanResults.length === 1 ? '' : 'es'} — Beta: check set, number and finish against your card.`
+      ? `${state.scanResults.length} possible match${state.scanResults.length === 1 ? '' : 'es'} — check set, number and finish against your card.`
       : '';
   } catch (e) { $('scanMatchStatus').textContent = e.message; }
 }
@@ -2999,7 +2999,7 @@ async function onActionClick(e) {
         entry.card = card;
         renderScanSheet(entry);
         renderScanAlbum();
-        $('scanMatchStatus').textContent = `Identified as ${card.name} — Beta: check set, number and finish against your card.`;
+        $('scanMatchStatus').textContent = `Identified as ${card.name} — check set, number and finish against your card.`;
       }
       break;
     }
