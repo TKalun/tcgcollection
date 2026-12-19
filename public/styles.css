@@ -1550,6 +1550,12 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
   font-weight:700; letter-spacing:.05em; text-transform:uppercase}
 .scan-market-price strong{color:var(--gold-text);
   font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:17px; font-weight:600; white-space:nowrap}
+/* Finish hint chip under the match price (Thomas 2026-12-19 mockup):
+   gold outline pill naming the other finish, inside the row button. */
+.scan-finish-hint{display:inline-block; margin-top:7px; padding:3px 10px;
+  border:1px solid var(--accent-border); border-radius:999px;
+  color:var(--gold-text); font-size:12px; font-weight:700; line-height:1.35}
+.scan-finish-hint .cur-code{font-size:10.5px; opacity:.75}
 .scan-match-side{display:flex; flex-direction:column; align-items:flex-end; gap:7px}
 /* The whole match row is one button; "Use this" inside it is the
    visual affordance, and the chosen row reads back teal with
@@ -2014,7 +2020,6 @@ body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .p
 .auth-status{color:var(--danger-ink); font-size:14px; min-height:20px; margin:10px 0 0}
 .logout-btn{height:48px; min-height:48px; padding:0 14px; border-radius:999px; background:var(--panel); color:var(--muted); border-color:var(--line); font-weight:700}
 .logout-btn:hover{color:var(--ink); border-color:var(--accent-border)}
-.scan-note{color:var(--muted); font-size:14px; margin:0 0 6px}
 .empty-state-actions{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:16px}
 .empty h2,.empty h3{color:var(--ink); margin:0 0 8px}
 .empty p{margin:0}
