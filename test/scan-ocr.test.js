@@ -71,7 +71,7 @@ test("rerank: number evidence beats symbol pointing elsewhere", () => {
 
 test("zones cover both bottom corners at card scale", () => {
   const zones = ScanOcr.numberZones(700, 980);
-  assert.equal(zones.length, 6);
+  assert.equal(zones.length, 8);
   assert.ok(zones[0].x === 0 && zones[1].x + zones[1].w <= 700);
   assert.ok(zones.every((z) => z.y > 980 * 0.9));
 });
@@ -249,4 +249,44 @@ test("detector-warp regression: 9->0 near miss scores, ambiguity does not promot
   const cz = ScanOcr.setCodeZone(700, 980);
   assert.ok(cz.x > 40 && cz.x + cz.w < 140 && cz.y > 980 * 0.93);
   assert.match(ocrSrc, /setCodeZone\(cardCanvas\.width, cardCanvas\.height\)/);
+});
+
+test("real photo regression: Celebrations Pikachu 005/025 slash-as-7 + sparse fallback", () => {
+  // Thomas photo: toploader, holo full-art, white italic number over
+  // green art. Detector quad good (0.971), warp clean, but every
+  // single-line zone read garbage; sparse PSM 11 on the number-only
+  // crop read "E000570250" (slash as 7). Fixture is the bottom-left
+  // crop of the straightened card.
+  const b64 = readFileSync(new URL("test/fixtures/pikachu-005-025-bottom.png.b64", root), "utf8")
+    .split("\n").filter((l) => l && !l.startsWith("#")).join("");
+  assert.equal(Buffer.from(b64, "base64").subarray(1, 4).toString(), "PNG");
+  const pika = [
+    { product_id: 1, number: "005/025", set_name: "Celebrations", set_code: "CEL" },
+    { product_id: 2, number: "25/102", set_name: "Base Set" },
+    { product_id: 3, number: "005/165", set_name: "Temporal Forces", set_code: "TEF" },
+  ];
+  assert.equal(ScanOcr.scoreCandidateNumber("005/025", ["5 G 0057025 7"]), 2);
+  assert.equal(ScanOcr.scoreCandidateNumber("005/025", ["E000570250"]), 2);
+  const r = ScanOcr.rerankCandidates(pika, { ocrTexts: ["20", "LL", "E000570250"] });
+  assert.equal(r.promoted, 0);
+  assert.equal(r.badges.get(0), "Number match 005/025");
+  assert.equal(ScanOcr.tieBreakReadout(pika, { ocrTexts: ["E000570250"] }).number, "005/025");
+  // Slash-as-7 is candidate-guided: a rival also matching the digit
+  // stream blocks promotion via the unique-winner rule.
+  const rivals = [
+    { product_id: 1, number: "005/025", set_name: "A" },
+    { product_id: 2, number: "005/725", set_name: "B" },
+  ];
+  assert.equal(ScanOcr.scoreCandidateNumber("005/725", ["0057025"]), 0);
+  // Number-only zones exist both sides; sparse PSM 11 fallback wired
+  // and skipped when single-line evidence already scored.
+  const zones = ScanOcr.numberZones(700, 980);
+  assert.equal(zones[6].name, "bln");
+  assert.equal(zones[7].name, "brn");
+  assert.ok(zones[6].x > 60 && zones[6].x + zones[6].w < 300);
+  const ocrSrc = readFileSync(new URL("public/scan-ocr.js", root), "utf8");
+  assert.match(ocrSrc, /psm: "11", sparse: true/);
+  assert.match(ocrSrc, /v\.sparse &&/);
+  // Symbol template scales reach below the printed symbol size.
+  assert.match(ocrSrc, /scales = \[0\.45, 0\.55, 0\.7/);
 });
