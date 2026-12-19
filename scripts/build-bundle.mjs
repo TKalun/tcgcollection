@@ -19,14 +19,17 @@ const stripExports = (src) => src
 
 const lib = stripExports(await read("src/lib.js"));
 const showcase = stripExports(await read("src/showcase.js"));
+const cron = stripExports(await read("src/cron.js"))
+  .replace(/^export default \{[^}]*\};?\s*$/m, "");
 let worker = await read("src/worker.js");
 worker = worker
   .replace(/^import \{[\s\S]*?\} from "\.\/lib\.js";\s*$/m, "")
   .replace(/^import \{[^}]*\} from "\.\/showcase\.js";\s*$/m, "")
+  .replace(/^import \{[^}]*\} from "\.\/cron\.js";\s*$/m, "")
   .replace(/^export default \{/m, "const __api = {");
 if (/^import /m.test(worker) || /^export /m.test(worker))
   throw new Error("worker.js still has import/export after stripping");
-if (/^export /m.test(lib) || /^export /m.test(showcase))
+if (/^export /m.test(lib) || /^export /m.test(showcase) || /^export /m.test(cron))
   throw new Error("lib/showcase still has export after stripping");
 
 const assets = {
