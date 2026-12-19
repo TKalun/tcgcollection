@@ -1,7 +1,9 @@
 'use strict';
 /* Kalun TCG Collection — live frontend. Plain JS, no build step.
    All portfolio data lives server-side behind /api/*; the only
-   localStorage use is theme + currency preference. */
+   localStorage use is theme + currency preference and the enhanced
+   scanner opt-in flag (intent only — models/index live in the
+   ScanEmbed module's own on-device cache). */
 
 const $ = (id) => document.getElementById(id);
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -28,6 +30,11 @@ const state = {
   scan: [], scanSeq: 0, scanOpenId: null, scanResults: [],
   scanIndex: { status: 'unknown', index: null, manifest: null, error: null },
   scanIndexPromise: null, // single-flight auto-download; null when idle
+  // Enhanced scanner (Phase 2, opt-in): idle = not downloaded / not opted
+  // in, downloading, ready (ScanEmbed.isReady()), error (hash fallback).
+  scanEmbed: { status: 'idle', manifest: null, error: null, got: 0, total: 0 },
+  scanEmbedPromise: null, // single-flight download; null when idle
+  scanEmbedAutoTried: false, // one auto-restore attempt per session
   detail: null,         // {data, portfolioId}
   detailSeq: 0,         // invalidates stale detail fetches on close/reopen
   qtySheet: null,       // {portfolioId, productId, card, source}
@@ -1261,6 +1268,9 @@ function scanIndexBar() {
   }
 }
 function ensureScanIndex() {
+  // Opening Scan also restores the enhanced scanner when the user has
+  // opted in before (cached files load locally; see maybeRestoreScanEmbed).
+  if (document.body.dataset.page === 'scan') maybeRestoreScanEmbed();
   if (!window.ScanMatch || !state.user) return Promise.resolve();
   if (state.scanIndex.status === 'ready') { scanIndexBar(); return Promise.resolve(); }
   if (state.scanIndexPromise) return state.scanIndexPromise;
@@ -1285,7 +1295,11 @@ function ensureScanIndex() {
       renderScanAlbum();
     } catch (e) {
       state.scanIndex = { status: 'error', index: null, manifest: null, error: e.message };
-      for (const e of state.scan) e.waitingForIndex = false;
+      for (const e of state.scan) {
+        e.waitingForIndex = false;
+        // Enhanced scanner alone can still match queued photos.
+        if (!e.card && !e.candidates && scanEmbedReady()) identifyScanEntry(e);
+      }
       scanIndexBar();
       renderScanAlbum();
       const open = state.scan.find((x) => x.id === state.scanOpenId);
@@ -1303,12 +1317,145 @@ function prefetchScanIndex() {
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 1500);
 }
+
+/* Enhanced scanner (Phase 2, SCANNER_PHASE2.md): strictly opt-in.
+   Nothing downloads until the user taps Download (or has opted in on a
+   previous visit — then opening Scan restores it, normally straight
+   from the on-device cache). Only the opt-in intent is kept in
+   localStorage; models/index caching is scan-embed.js's job
+   (window.ScanEmbed). The Phase 1 hash scanner stays the instant
+   default/fallback throughout: while downloading, on error, and when
+   an enhanced match looks weak. There is no cancel — the ScanEmbed
+   API has no abort, so the panel says the standard scanner keeps
+   working meanwhile instead of faking one. */
+const SCAN_EMBED_OPTIN_KEY = 'kalun-scan-embed-optin';
+// Prototype: correct matches ~0.76 similarity, wrong ones usually
+// 0.42-0.53 — below this the hash result is shown instead.
+const SCAN_EMBED_MIN_SIMILARITY = 0.55;
+function scanEmbedOptedIn() {
+  try { return localStorage.getItem(SCAN_EMBED_OPTIN_KEY) === '1'; }
+  catch { return false; }
+}
+function scanEmbedReady() {
+  try { return Boolean(window.ScanEmbed && ScanEmbed.isReady && ScanEmbed.isReady()); }
+  catch { return false; }
+}
+function scanMatcherReady() {
+  return state.scanIndex.status === 'ready' || scanEmbedReady();
+}
+function renderScanEmbedPanel() {
+  const panel = $('scanEmbedPanel');
+  if (!panel) return;
+  const se = state.scanEmbed;
+  if (se.status !== 'downloading' && scanEmbedReady()) se.status = 'ready';
+  const ready = se.status === 'ready';
+  const downloading = se.status === 'downloading';
+  panel.classList.toggle('ready', ready);
+  $('scanEmbedTitle').hidden = ready;
+  $('scanEmbedNote').hidden = ready;
+  $('scanEmbedActions').hidden = ready || downloading;
+  $('scanEmbedProgress').hidden = !downloading;
+  const status = $('scanEmbedStatus');
+  status.classList.toggle('error', se.status === 'error');
+  if (ready) {
+    status.textContent = 'Enhanced scanner ready';
+  } else if (downloading) {
+    const bar = $('scanEmbedProgressBar');
+    if (se.total > 0) bar.value = Math.min(100, Math.round(100 * se.got / se.total));
+    else bar.removeAttribute('value'); // indeterminate until sizes known
+    $('scanEmbedProgressText').textContent = se.total > 0
+      ? `Downloading… ${Math.round(se.got / 1048576)} of ${Math.round(se.total / 1048576)} MB (${Math.min(100, Math.round(100 * se.got / se.total))}%) — standard scanner still works meanwhile.`
+      : 'Downloading enhanced scanner… standard scanner still works meanwhile.';
+    status.textContent = '';
+  } else if (se.status === 'error') {
+    $('scanEmbedDownload').textContent = 'Try download again';
+    status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. Check your connection (Wi-Fi is best) and try again.';
+  } else {
+    $('scanEmbedDownload').textContent = 'Download enhanced scanner';
+    status.textContent = '';
+  }
+}
+function onScanEmbedProgress(...args) {
+  // Accept (got, total), ({loaded|got, total|totalBytes}),
+  // ({fraction|percent}) or a bare fraction/byte count — the panel only
+  // needs a bar and an MB readout, not an exact contract.
+  const se = state.scanEmbed;
+  const first = args[0];
+  if (first && typeof first === 'object') {
+    const got = first.loaded ?? first.got ?? first.downloaded ?? first.bytes;
+    const total = first.total ?? first.totalBytes;
+    if (Number.isFinite(total) && total > 0) se.total = total;
+    if (Number.isFinite(got)) se.got = got;
+    else if (Number.isFinite(first.fraction)) se.got = first.fraction * (se.total || 0);
+    else if (Number.isFinite(first.percent)) se.got = first.percent / 100 * (se.total || 0);
+  } else if (Number.isFinite(first)) {
+    if (Number.isFinite(args[1]) && args[1] > 0) { se.got = first; se.total = args[1]; }
+    else if (first <= 1) se.got = first * (se.total || 0);
+    else se.got = first;
+  }
+  renderScanEmbedPanel();
+}
+function downloadScanEmbed(auto) {
+  if (state.scanEmbedPromise) return state.scanEmbedPromise;
+  if (scanEmbedReady()) {
+    state.scanEmbed.status = 'ready';
+    renderScanEmbedPanel();
+    return Promise.resolve();
+  }
+  if (!auto) {
+    // Explicit tap = opt-in intent, remembered for later visits.
+    try { localStorage.setItem(SCAN_EMBED_OPTIN_KEY, '1'); } catch { /* private mode */ }
+  }
+  state.scanEmbed = { status: 'downloading', manifest: state.scanEmbed.manifest,
+    error: null, got: 0, total: 0 };
+  renderScanEmbedPanel();
+  state.scanEmbedPromise = (async () => {
+    try {
+      if (!window.ScanEmbed || !ScanEmbed.ensureDownloaded)
+        throw new Error('enhanced scanner module unavailable');
+      const manifest = await apiGet('/api/scan-embed/manifest');
+      state.scanEmbed.manifest = manifest;
+      state.scanEmbed.total = manifest.totalBytes
+        || Object.values(manifest.files || {}).reduce((s, f) => s + (f.bytes || 0), 0);
+      renderScanEmbedPanel();
+      await ScanEmbed.ensureDownloaded(manifest, onScanEmbedProgress);
+      if (!scanEmbedReady())
+        throw new Error('download finished but enhanced scanner did not start');
+      state.scanEmbed.status = 'ready';
+      renderScanEmbedPanel();
+      // Photos queued while downloading match now (enhanced primary).
+      for (const e of state.scan) {
+        e.waitingForIndex = false;
+        if (!e.card && !e.candidates) identifyScanEntry(e);
+      }
+      renderScanAlbum();
+    } catch (e) {
+      state.scanEmbed.status = 'error';
+      state.scanEmbed.error = e.message;
+      renderScanEmbedPanel();
+      renderScanAlbum();
+    } finally {
+      state.scanEmbedPromise = null;
+    }
+  })();
+  return state.scanEmbedPromise;
+}
+function maybeRestoreScanEmbed() {
+  renderScanEmbedPanel();
+  if (!state.user || scanEmbedReady() || state.scanEmbedPromise) return;
+  // No opt-in, no network: the panel is just an offer. Opted in before:
+  // restore once per session (cache hit normally; a re-download only if
+  // the cache was evicted or the bundle version moved).
+  if (!scanEmbedOptedIn() || state.scanEmbedAutoTried) return;
+  state.scanEmbedAutoTried = true;
+  downloadScanEmbed(true);
+}
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
     card: null, condition: 'NM', candidates: null, confidence: null, identifying: false,
     waitingForIndex: false };
   state.scan.push(entry);
-  if (state.scanIndex.status === 'ready') {
+  if (scanMatcherReady()) {
     renderScanAlbum();
     scanStatus(`Photo ${state.scan.length} added — matching on this device…`);
     identifyScanEntry(entry);
@@ -1321,24 +1468,74 @@ function addScanEntry(photoUrl, cropRect) {
   }
   return entry;
 }
+function hashScanMatches(img, cropRect) {
+  if (!window.ScanMatch || state.scanIndex.status !== 'ready') return null;
+  const gray = ScanMatch.photoToGray(img, cropRect);
+  // Slim 1-variant index hashes 15 photo crops; augmented index keeps 9.
+  const query = state.scanIndex.index.variants === 1
+    ? ScanMatch.hashQueryVariants(gray, ScanMatch.CANON_W, ScanMatch.CANON_H)
+    : ScanMatch.hashVariants(gray, ScanMatch.CANON_W, ScanMatch.CANON_H);
+  const matches = ScanMatch.matchIndex(state.scanIndex.index, query, 5);
+  return { matches, confidence: ScanMatch.confidenceFor(matches), source: 'hash' };
+}
+async function embedScanMatches(img, cropRect) {
+  const raw = await ScanEmbed.identify(img, cropRect);
+  const seen = new Set();
+  const matches = (raw || []).filter((m) => m && Number.isInteger(m.product_id)
+    && !seen.has(m.product_id) && seen.add(m.product_id)).slice(0, 5);
+  let confidence = null;
+  try { confidence = ScanEmbed.confidenceForEmbed(matches); } catch { /* fall through */ }
+  if (!confidence || !confidence.label) {
+    const top = matches.length ? matches[0].similarity : 0;
+    confidence = !matches.length
+      ? { level: 'none', label: 'No enhanced match — search by name' }
+      : top >= 0.7 ? { level: 'best', label: 'Strong enhanced match — check set, number and finish' }
+      : top >= SCAN_EMBED_MIN_SIMILARITY
+        ? { level: 'likely', label: 'Possible enhanced match — check set, number and finish' }
+        : { level: 'unsure', label: 'Not sure — check the matches against your card' };
+  }
+  return { matches, confidence, source: 'enhanced' };
+}
 async function identifyScanEntry(entry) {
-  if (!window.ScanMatch || state.scanIndex.status !== 'ready' || !entry.photoUrl
-      || entry.identifying) return;
+  // Enhanced primary once downloaded; hash is the instant default and
+  // the fallback on enhanced error or a weak similarity. Either way the
+  // result is only candidates for the matches sheet — never auto-added,
+  // condition/Add-all flow untouched.
+  if (!entry.photoUrl || entry.identifying || !scanMatcherReady()) return;
   entry.identifying = true;
   try {
-    const img = await ScanMatch.loadPhotoImage(entry.photoUrl);
-    const gray = ScanMatch.photoToGray(img, entry.cropRect);
-    // Slim 1-variant index hashes 15 photo crops; augmented index keeps 9.
-    const query = state.scanIndex.index.variants === 1
-      ? ScanMatch.hashQueryVariants(gray, ScanMatch.CANON_W, ScanMatch.CANON_H)
-      : ScanMatch.hashVariants(gray, ScanMatch.CANON_W, ScanMatch.CANON_H);
-    const matches = ScanMatch.matchIndex(state.scanIndex.index, query, 5);
-    entry.confidence = ScanMatch.confidenceFor(matches);
-    const data = await apiGet(`/api/catalogue/cards?ids=${matches.map((m) => m.product_id).join(',')}`);
-    const dist = new Map(matches.map((m) => [m.product_id, m.distance]));
-    entry.candidates = (data.cards || []).map((c) => ({ ...c, scanDistance: dist.get(c.product_id) }));
+    const img = window.ScanMatch && ScanMatch.loadPhotoImage
+      ? await ScanMatch.loadPhotoImage(entry.photoUrl)
+      : await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = entry.photoUrl;
+        });
+    let result = null;
+    if (scanEmbedReady()) {
+      try {
+        const embed = await embedScanMatches(img, entry.cropRect);
+        const top = embed.matches.length ? embed.matches[0].similarity : 0;
+        const weak = !embed.matches.length || !(top >= SCAN_EMBED_MIN_SIMILARITY)
+          || ['unsure', 'none', 'low'].includes(embed.confidence.level);
+        result = weak ? (hashScanMatches(img, entry.cropRect)
+          || (embed.matches.length ? embed : null)) : embed;
+      } catch {
+        result = hashScanMatches(img, entry.cropRect);
+      }
+    }
+    if (!result) result = hashScanMatches(img, entry.cropRect);
+    if (!result) throw new Error('no scanner available');
+    entry.confidence = result.confidence;
+    entry.scanSource = result.source;
+    const data = await apiGet(`/api/catalogue/cards?ids=${result.matches.map((m) => m.product_id).join(',')}`);
+    const score = new Map(result.matches.map((m) => [m.product_id, m]));
+    entry.candidates = (data.cards || []).map((c) => ({ ...c,
+      scanDistance: score.get(c.product_id)?.distance,
+      scanSimilarity: score.get(c.product_id)?.similarity }));
     if (!entry.card && entry.candidates.length) {
-      scanStatus(entry.confidence && entry.confidence.level === 'unsure'
+      scanStatus(['unsure', 'none', 'low'].includes(entry.confidence?.level)
         ? 'Not sure about that one — check the matches, or retake: fill the yellow corners, tap the card to focus, wait for Sharp, and tilt slightly to kill sleeve glare.'
         : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Beta: check set, number and finish.`);
     } else if (!entry.card) {
@@ -1402,7 +1599,7 @@ function openScanEntry(id) {
   $('scanSheet').classList.add('open');
   $('scanSheetBackdrop').classList.add('open');
   if (!entry.card && !entry.candidates) {
-    if (state.scanIndex.status === 'ready') identifyScanEntry(entry);
+    if (scanMatcherReady()) identifyScanEntry(entry);
     else { entry.waitingForIndex = true; renderScanAlbum(); renderScanSheet(entry); ensureScanIndex(); }
   }
 }
@@ -2508,6 +2705,8 @@ function bindEvents() {
   $('catalogueSetBack').addEventListener('click', backToSets);
 
   // Scan
+  $('scanEmbedDownload').addEventListener('click', () => downloadScanEmbed(false));
+  renderScanEmbedPanel();
   $('scanStartCamera').addEventListener('click', startCamera);
   $('scanCapture').addEventListener('click', capturePhoto);
   $('scanTorch').addEventListener('click', toggleTorch);

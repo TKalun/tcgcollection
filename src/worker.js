@@ -665,6 +665,57 @@ async function scanIndexFile(env) {
   });
 }
 
+// Phase 2 enhanced scanner (SCANNER_PHASE2.md): opt-in ~45-58 MB bundle
+// (opencollect detector + embedder + our embedding index) in the same
+// SCAN_INDEX KV namespace under embed-* keys. Manifest shape:
+// {version,totalBytes,files:{detector:{url,bytes},embedder:{url,bytes},
+// index:{url,bytes}}} with file urls /api/scan-embed/{detector,embedder,
+// index}. Auth-gated by the router like scan-index; the phone caches the
+// files keyed by manifest version, so files get a private day cache and
+// the manifest itself is revalidated every time.
+const SCAN_EMBED_KEYS = {
+  detector: "embed-detector",
+  embedder: "embed-embedder",
+  index: "embed-index",
+};
+async function scanEmbedManifest(env) {
+  // KV manifest overrides when present (future model bumps without a
+  // deploy); otherwise the built-in manifest: models download direct
+  // from opencollect's CDN (CORS *, immutable, sha-pinned paths), the
+  // embedding index ships as a gzip+base64 static Pages asset. This
+  // avoids ~90 chunked KV-upload approvals for 31 MB of binaries.
+  if (env.SCAN_INDEX) {
+    const manifest = await env.SCAN_INDEX.get("embed-manifest", "text");
+    if (manifest) return new Response(manifest, {
+      headers: { "content-type": "application/json", "cache-control": "private, no-cache" },
+    });
+  }
+  return json({
+    version: "v1-2026-12-19-c890dc17",
+    totalBytes: 6485787 + 17555737 + 9043149,
+    files: {
+      detector: { url: "https://cdn.opencollect.app/models/detector-v9-card-backs/48acfe6660c9/detector.onnx", bytes: 6485787 },
+      embedder: { url: "https://cdn.opencollect.app/models/embed_v1_best/5850b4b539b9/embedder_web.onnx", bytes: 17555737 },
+      index: { url: "/scan-embed-index.b64.part00", bytes: 9043149, encoding: "gzip-base64",
+        parts: [0, 1, 2, 3, 4, 5].map((i) => `/scan-embed-index.b64.part0${i}`) },
+    },
+  });
+}
+async function scanEmbedFile(env, name) {
+  const key = SCAN_EMBED_KEYS[name];
+  if (!key) return err(404, "not found");
+  if (!env.SCAN_INDEX) return err(503, "enhanced scanner data not configured");
+  const buf = await env.SCAN_INDEX.get(key, "arrayBuffer");
+  if (!buf) return err(503, "enhanced scanner data not uploaded yet");
+  return new Response(buf, {
+    headers: {
+      "content-type": "application/octet-stream",
+      "content-length": String(buf.byteLength),
+      "cache-control": "private, max-age=86400",
+    },
+  });
+}
+
 async function catalogueRarities(env) {
   // Rows-read budget: ingest stores the rarity list in sync_state
   // (1 row read). Fallbacks: KV cache per price day, then one DISTINCT
@@ -1339,6 +1390,9 @@ export default {
       if (path === "/api/catalogue/cards" && req.method === "GET") return catalogueCardsByIds(env, url);
       if (path === "/api/scan-index/manifest" && req.method === "GET") return scanIndexManifest(env);
       if (path === "/api/scan-index/index" && req.method === "GET") return scanIndexFile(env);
+      if (path === "/api/scan-embed/manifest" && req.method === "GET") return scanEmbedManifest(env);
+      const sem = path.match(/^\/api\/scan-embed\/(detector|embedder|index)$/);
+      if (sem && req.method === "GET") return scanEmbedFile(env, sem[1]);
       if (path === "/api/fx" && req.method === "GET") return fxRate(env);
       if (path === "/api/insight" && req.method === "GET") return insight(env, user, url);
       if (path === "/api/market" && req.method === "GET") return market(env);
