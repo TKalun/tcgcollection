@@ -111,21 +111,31 @@ test("route wiring: Scan entry auto-starts, leaving stops, album untouched", () 
   assert.match(html, /Camera opens automatically/);
 });
 
-test("camera controls: torch left, wide Take photo pill centre, cancel right", () => {
+test("camera controls: torch left, circle shutter centre, cancel right (mockup v4)", () => {
   const row = html.slice(html.indexOf('id="scanCameraControls"'), html.indexOf('id="scanCameraAppBtn"'));
   assert.ok(row.indexOf('id="scanTorch"') < row.indexOf('id="scanCapture"'));
   assert.ok(row.indexOf('id="scanCapture"') < row.indexOf('id="scanStopCamera"'));
   assert.match(row, /aria-label="Torch"/);
   assert.match(row, /aria-label="Cancel camera"/);
-  assert.match(row, /scan-capture-btn[\s\S]*?<svg[\s\S]*?<span>Take photo<\/span>/);
+  // Shutter: icon only, no text label, aria-label carries the name.
+  assert.match(row, /class="scan-capture-btn" id="scanCapture" aria-label="Take photo"[^>]*><svg/);
+  assert.doesNotMatch(row, /<span>Take photo<\/span>/);
+  // Torch icon is a drawn SVG flashlight, not an emoji.
+  assert.doesNotMatch(row, /🔦/);
+  assert.match(css, /\.scan-camera-controls\{display:flex; align-items:center; justify-content:space-between;/);
   assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; width:48px; height:48px; min-height:48px;/);
-  assert.match(css, /\.scan-actions \.scan-capture-btn,\.scan-actions \.scan-open-btn\{flex:1 1 auto; min-height:56px; border-radius:999px;/);
-  // Blurry-label regression: flat-yellow pills must not inherit the
-  // selection gradient's dark text-shadow halo / inset shadow / hover.
-  assert.match(css, /\.scan-open-btn\{[\s\S]*?text-shadow:none; box-shadow:none;/);
-  assert.match(css, /\.scan-capture-btn:hover,\.scan-actions \.scan-open-btn:hover\{background:var\(--accent-hover\)\}/);
+  assert.match(css, /background:#3a3a3c; color:#c7c7cc/);
+  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:0 0 80px; width:80px; height:80px; min-height:80px;/);
+  assert.match(css, /border:3px solid #000; outline:3px solid #ffd400; outline-offset:-9px;/);
+  assert.match(css, /background:#ffd400; color:#000;/);
+  assert.match(css, /box-shadow:0 0 0 3px #ffd400/);
+  assert.match(css, /\.scan-capture-btn svg\{width:36px; height:36px;/);
+  // Open camera: wide pill in the site selection gradient.
   assert.match(html, /scan-open-btn[\s\S]*?<svg[\s\S]*?<span>Open camera<\/span>/);
-  assert.match(css, /#scanTorch\[aria-pressed="true"\]\{background:var\(--accent\)/);
+  assert.match(css, /\.scan-actions \.scan-open-btn\{flex:1 1 auto; min-height:56px; border-radius:999px;/);
+  assert.match(css, /\.scan-open-btn\{[\s\S]*?background:var\(--selection-bg\);[\s\S]*?color:var\(--selection-ink\);/);
+  assert.match(css, /\.scan-actions \.scan-open-btn:hover\{background:var\(--selection-bg-hover\)\}/);
+  assert.match(css, /#scanTorch\[aria-pressed="true"\]\{background:var\(--accent\); color:#000\}/);
   assert.match(css, /\.scan-icon-btn\.scan-btn-invisible\{visibility:hidden\}/);
   assert.match(app, /torchBtn\.classList\.toggle\('scan-btn-invisible', !caps\.torch\)/);
 });
