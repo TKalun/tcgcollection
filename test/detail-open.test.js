@@ -90,7 +90,7 @@ test("detail order: image, set/name/number, graph, Raw/finishes, portfolio, grad
   // Raw + finish chips render in detailMarketHtml.
   const market = app.slice(app.indexOf("function detailMarketHtml"),
     app.indexOf("function detailHeavyHtml"));
-  assert.match(market, /raw-chip.*Raw/);
+  assert.match(market, /raw-chip">\$\{rawLabel\}/);
   assert.match(market, /finish-chip-meta/);
   // Skeleton mirrors the new order (image first, no Raw chip).
   const skel = app.slice(app.indexOf("function detailSkeletonHtml"),
