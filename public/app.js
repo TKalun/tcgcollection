@@ -47,7 +47,7 @@ const state = {
   import: { view: 'home', csvText: '', fileName: '', preview: null, source: 'collectr_csv', importId: null,
     showcaseUrl: '', showcase: null, showcaseSelected: new Set(), showcaseIncomplete: null, showcaseError: null },
   cameraStream: null,
-  cameraTrack: null, cameraTorchOn: false, sharpnessTimer: null,
+  cameraTrack: null, cameraTorchOn: false, sharpnessTimer: null, cameraCapturing: false,
   cameraStarting: false, // a getUserMedia call is in flight (single-flight)
   cameraStartToken: null, // invalidated on stop/leave so a late stream is dropped
   cameraAutoOff: false, // Cancel/denied this Scan visit: no auto-reopen until re-entry
@@ -1903,24 +1903,55 @@ async function startCamera(opts = {}) {
     || document.body.dataset.page !== 'scan';
   let stream = null;
   try {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1920 }, height: { ideal: 1080 },
-          frameRate: { ideal: 30 },
-        },
-        audio: false,
-      });
-    } catch (e) {
-      // Permission denied: no second attempt (would just re-prompt/fail).
-      // Older/stricter browsers reject the ideal set; plain rear camera
-      // still beats no camera.
-      if (stale() || (e && e.name === 'NotAllowedError')) throw e;
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' }, audio: false,
-      });
+    /* Resolution ladder (Thomas, 2026-12-19): ask for 4K first so the
+       card — and its number/symbol text — gets as many pixels as the
+       phone will give, then step down. `ideal` means the browser picks
+       the closest mode it has, so most rungs only fire on rejection or
+       on a stream that validates badly: too small, a wrong-aspect crop,
+       or a frame rate so low the preview/burst would crawl. Permission
+       denied never retries (would just re-prompt/fail). */
+    const ladder = [
+      { width: 3840, height: 2160 },
+      { width: 2560, height: 1440 },
+      { width: 1920, height: 1080 },
+      null, // plain rear camera beats no camera
+    ];
+    const streamUsable = (candidate) => {
+      const t = candidate.getVideoTracks()[0];
+      const set = t && t.getSettings ? t.getSettings() : {};
+      if (!set.width || !set.height) return true; // can't judge; accept
+      const long = Math.max(set.width, set.height);
+      const aspect = long / Math.min(set.width, set.height);
+      if (long < 1280) return false;
+      if (aspect < 1.2 || aspect > 2.1) return false; // odd crop
+      if (set.frameRate && set.frameRate < 15) return false; // too slow
+      return true;
+    };
+    let lastError = null;
+    for (let i = 0; i < ladder.length && !stream; i++) {
+      const rung = ladder[i];
+      try {
+        const candidate = await navigator.mediaDevices.getUserMedia({
+          video: rung ? {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: rung.width }, height: { ideal: rung.height },
+            aspectRatio: { ideal: 16 / 9 },
+            frameRate: { ideal: 30 },
+          } : { facingMode: 'environment' },
+          audio: false,
+        });
+        if (stale()) { candidate.getTracks().forEach((t) => t.stop()); return; }
+        if (rung && i < ladder.length - 1 && !streamUsable(candidate)) {
+          candidate.getTracks().forEach((t) => t.stop());
+          continue;
+        }
+        stream = candidate;
+      } catch (e) {
+        if (stale() || (e && e.name === 'NotAllowedError')) throw e;
+        lastError = e;
+      }
     }
+    if (!stream) throw lastError || new Error('camera unavailable');
     if (stale()) { // left Scan / cancelled while the prompt was up
       stream.getTracks().forEach((t) => t.stop());
       return;
@@ -1993,6 +2024,7 @@ function leaveScanCamera() {
 function stopCamera() {
   state.cameraStartToken = null; // drop any in-flight getUserMedia result
   state.cameraStarting = false;
+  state.cameraCapturing = false;
   stopSharpnessMeter();
   if (state.cameraStream) state.cameraStream.getTracks().forEach((t) => t.stop());
   state.cameraStream = null;
@@ -2106,15 +2138,50 @@ function guideCropRect(video) {
       w: Math.min(w, video.videoWidth), h: Math.min(h, video.videoHeight) };
   } catch { return null; }
 }
+/* Sharpest-frame burst (Thomas, 2026-12-19): on Take photo, sample
+   several video frames over ~0.5s, score each inside the guide on the
+   cheap 100x140 downscale, and keep only the sharpest full-res frame.
+   Memory-safe: at most two full-res canvases exist (best + current),
+   losers are released immediately. Burst frames come from the video
+   stream; at 1080p+ the guide crop already gives the card more pixels
+   than the reader's 700px warp uses, so a single ImageCapture still
+   (higher sensor res, but one unchosen instant, often with shutter
+   lag) only wins when the stream itself is below 1080p. */
+function pickSharpestFrameIndex(scores) {
+  let best = -1;
+  for (let i = 0; i < scores.length; i++) {
+    if (scores[i] != null && (best < 0 || scores[i] > scores[best])) best = i;
+  }
+  return best;
+}
+function waitNextVideoFrame(video) {
+  // ~90ms between burst frames (6 frames ≈ 0.5s), aligned to a fresh
+  // video frame where the browser supports it; never hangs on a stall.
+  const started = performance.now();
+  return new Promise((resolve) => {
+    const finish = () => {
+      const wait = Math.max(0, 90 - (performance.now() - started));
+      setTimeout(resolve, wait);
+    };
+    if (video.requestVideoFrameCallback) {
+      let done = false;
+      const once = () => { if (!done) { done = true; finish(); } };
+      video.requestVideoFrameCallback(once);
+      setTimeout(once, 160);
+    } else {
+      finish();
+    }
+  });
+}
 async function capturePhoto() {
   const video = $('scanVideo');
   if (!video.videoWidth) { scanStatus('Camera is still starting — try again in a moment.', true); return; }
+  if (state.cameraCapturing) return;
   const crop = guideCropRect(video);
-  // Prefer a full-sensor still via ImageCapture (Chrome/Android): sharper
-  // than a video frame and uses the camera's still autofocus. The guide
-  // crop maps by frame fractions, so a different still resolution is fine.
   const track = state.cameraTrack;
-  if (track && window.ImageCapture) {
+  const streamLong = Math.max(video.videoWidth, video.videoHeight);
+  if (streamLong < 1920 && track && window.ImageCapture) {
+    // Low-res stream: a full-sensor still is materially sharper.
     try {
       const blob = await new ImageCapture(track).takePhoto();
       const url = URL.createObjectURL(blob);
@@ -2127,12 +2194,38 @@ async function capturePhoto() {
       } : null;
       addScanEntry(url, mapped);
       return;
-    } catch { /* fall through to the video frame */ }
+    } catch { /* fall through to the burst */ }
   }
-  const canvas = document.createElement('canvas');
-  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
-  canvas.getContext('2d').drawImage(video, 0, 0);
-  addScanEntry(canvas.toDataURL('image/jpeg', 0.92), crop);
+  state.cameraCapturing = true;
+  const btn = $('scanCapture');
+  btn.disabled = true;
+  btn.setAttribute('aria-busy', 'true');
+  scanStatus('Capturing — hold steady…');
+  let bestCanvas = null;
+  const scores = [];
+  try {
+    const FRAMES = 6;
+    for (let i = 0; i < FRAMES; i++) {
+      if (!state.cameraStream || !video.videoWidth) break; // left/cancelled
+      const score = sharpnessScore(video);
+      scores.push(score);
+      if (pickSharpestFrameIndex(scores) === i || !bestCanvas) {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        if (bestCanvas) { bestCanvas.width = 0; bestCanvas.height = 0; }
+        bestCanvas = canvas;
+      }
+      if (i < FRAMES - 1) await waitNextVideoFrame(video);
+    }
+  } finally {
+    state.cameraCapturing = false;
+    btn.disabled = false;
+    btn.removeAttribute('aria-busy');
+  }
+  if (!bestCanvas) { scanStatus('Camera closed before the photo was taken.', true); return; }
+  addScanEntry(bestCanvas.toDataURL('image/jpeg', 0.92), crop);
+  bestCanvas.width = 0; bestCanvas.height = 0;
 }
 function handleScanFile(input) {
   const file = input.files && input.files[0];

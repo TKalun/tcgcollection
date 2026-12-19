@@ -1329,3 +1329,16 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   already scored). Fixture
   test/fixtures/pikachu-005-025-bottom.png.b64. Cache-bust
   ?v=2026-12-19i. No D1 writes.
+
+### Camera resolution ladder + sharpest-frame burst (2026-12-19)
+- Thomas approved improvements 1+2. Resolution ladder: ideal
+  3840x2160 -> 2560x1440 -> 1920x1080 -> plain rear camera; streams
+  validating badly (long side <1280, aspect outside 1.2-2.1, frame
+  rate <15) are stopped and the next rung tried; permission denial
+  never retries. Status line shows actual track resolution.
+- Sharpest-frame burst: Take photo samples 6 video frames over ~0.5s,
+  scores guide crop on 100x140 downscale, keeps sharpest full-res
+  frame only (losers released; shutter disabled + "Capturing — hold
+  steady…" meanwhile). ImageCapture still used only when stream long
+  side <1920 (materially higher sensor res); at 1080p+ burst wins.
+- Cache-bust ?v=2026-12-19j. No D1 writes.
