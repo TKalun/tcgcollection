@@ -1840,6 +1840,21 @@ function scanFinishOptions(card) {
   const finishes = (card && card.finishes) || [];
   return finishes.length > 1 ? finishes : [];
 }
+/* Finish hint on the match row itself (Thomas 2026-12-19 mockup), so a
+   multi-finish card advertises its other finish(es) before it is chosen:
+   exactly two finishes names the other one with its Raw price, three or
+   more just counts them, single-finish rows show nothing. It is a span
+   inside the whole-row choose button, never a separate control. */
+function scanFinishHintHtml(card, currentFinish = '') {
+  const finishes = scanFinishOptions(card);
+  if (!finishes.length) return '';
+  if (finishes.length > 2)
+    return `<span class="scan-finish-hint">${finishes.length} finishes</span>`;
+  const other = finishes.find((f) => (f.finish || '') !== (currentFinish || ''))
+    || finishes.find((f) => !f.is_default) || finishes[1];
+  const label = other.sub_type || other.finish || 'Default';
+  return `<span class="scan-finish-hint">+ ${esc(label)} ${money(other.market_usd)}</span>`;
+}
 function scanFinishShortLabel(finish) {
   return { 'Reverse Holofoil': 'Rev Holo', Holofoil: 'Holo' }[finish] || finish;
 }
@@ -1964,8 +1979,6 @@ function renderScanSheet(entry) {
            <p class="statistics-empty">Retake tips: fill the yellow corners, tap the card to focus, wait for the Sharp label, plain background, and tilt a sleeved/toploader card slightly so light does not bounce into the lens.</p>`
         : '';
   $('scanMatches').innerHTML = `
-    <p class="scan-note"><strong>Check the match against your card.</strong>
-    Scanner matches are suggestions: tap a match to confirm. Nothing is added until you confirm every scan.</p>
     <div id="scanCandidates">${candidateHtml}</div>
     <div class="scan-search-row">
       <input id="scanSearchInput" type="search" placeholder="Name, set, number — e.g. Dragonite promo" autocomplete="off"
@@ -1993,7 +2006,8 @@ function scanResultsHtml(entry, list, isCandidate) {
       ${thumbImg(c)}
       <span class="scan-match-main"><span class="catalogue-name">${esc(c.name)}</span>
         <span class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', shownVariant || ''].filter(Boolean).join(' · '))}</span></span>
-        <span class="scan-market-price"><span>Raw</span><strong>${money(shownRaw)}</strong></span></span>
+        <span class="scan-market-price"><span>Raw</span><strong>${money(shownRaw)}</strong></span>
+        ${scanFinishHintHtml(c, chosen ? (entry.finish || '') : '')}</span>
       <span class="scan-match-side">
         ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}

@@ -1399,3 +1399,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   other finish chips remain. Single-finish cards keep plain "Raw".
   Card detail only; tiles and Scan unchanged. Cache-bust
   ?v=2026-12-19p. Tests 183/183. No D1 writes.
+
+### Scan match finish hint, sheet note removed (2026-12-19)
+- Thomas approved the mockup: finish hint chip on each match row
+  under the Raw price, visible before choosing — exactly two
+  finishes names the other finish with its price in the selected
+  currency ("+ Reverse Holofoil $0.33"), three or more shows
+  "N finishes", single-finish rows show nothing. Span inside the
+  whole-row choose button, not a separate control; chosen row's
+  hint names the remaining finish. Finish selector row unchanged.
+- Matches sheet note removed entirely ("Check the match against
+  your card. Scanner matches are suggestions: tap a match to
+  confirm. Nothing is added until you confirm every scan.") and
+  its .scan-note CSS. Readout footer kept. Cache-bust
+  ?v=2026-12-19q. No D1 writes.

@@ -27,3 +27,14 @@ test("scan match: whole row is the single choose button", () => {
   assert.match(css, /\.scan-match\.chosen\{border-color:var\(--green\)/);
   assert.match(css, /\.scan-match\.chosen \.scan-use-btn\{color:var\(--green\)/);
 });
+
+test("scan match: sheet note line removed entirely", () => {
+  assert.doesNotMatch(app, /Check the match against your card/);
+  assert.doesNotMatch(app, /Scanner matches are suggestions: tap a match to confirm/);
+  assert.doesNotMatch(app, /Nothing is added until you confirm every scan/);
+  assert.doesNotMatch(app, /class="scan-note"/);
+  assert.doesNotMatch(css, /\.scan-note\{/);
+  // Finish selector row and readout footer stay.
+  assert.match(app, /scanFinishChooser/);
+  assert.match(app, /scanTieBreakReadoutHtml\(entry\)/);
+});
