@@ -862,16 +862,21 @@ function gradeRank(grade) {
 function detailSkeletonHtml(known) {
   // Shown the instant a card is tapped, built from tile data we already
   // have, so the slide-in animation starts immediately instead of
-  // waiting on /api/cards. Mirrors the real layout (set, title, Market
-  // chip, image) so filling in the fetched data does not jump.
+  // waiting on /api/cards. Mirrors the real layout (image, then set,
+  // title, number/rarity chips) so filling in the fetched data does
+  // not jump. Market/finish chips live under the graph (heavy), so
+  // the skeleton does not show them.
+  const knownMeta = known ? [
+    known.number ? `#${known.number}` : '', known.rarity || '', known.variant || '',
+  ].filter(Boolean).map((m) => `<span class="meta-chip">${esc(m)}</span>`).join('') : '';
   const head = known ? `
+    <div class="detail-img-wrap">${thumbImg(known, 'detail-img', true)}</div>
     <div class="detail-set">${setSymbol(known.symbol_url)}<span>${esc(known.set_name || '')}</span></div>
     <h2 id="detailTitle">${esc(known.name)}</h2>
-    <div class="detail-meta"><span class="meta-chip raw-chip">Market <b>${money(known.market_usd)}</b></span></div>
-    <div class="detail-img-wrap">${thumbImg(known, 'detail-img', true)}</div>`
+    ${knownMeta ? `<div class="detail-meta">${knownMeta}</div>` : ''}`
     : `
-    <h2 id="detailTitle">Loading…</h2>
-    <div class="detail-img-wrap"><div class="detail-img detail-skeleton-img" aria-hidden="true"></div></div>`;
+    <div class="detail-img-wrap"><div class="detail-img detail-skeleton-img" aria-hidden="true"></div></div>
+    <h2 id="detailTitle">Loading…</h2>`;
   return `
     <button type="button" class="close-detail" data-action="close-detail" aria-label="Close details">×</button>
     ${head}
@@ -911,13 +916,23 @@ async function openDetail(productId, context) {
     setStatus(e.message); $('catalogueStatus').textContent = e.message;
   }
 }
+function detailMarketHtml() {
+  const { data } = state.detail;
+  const card = data.card;
+  const finishes = data.finishes || card.finishes || [];
+  const finishChips = finishes.length > 1
+    ? finishes.map((f) => `<span class="meta-chip finish-chip-meta">${esc(f.sub_type || 'Default')} <b>${money(f.market_usd)}</b></span>`).join('')
+    : '';
+  return `<div class="detail-meta detail-market-meta"><span class="meta-chip raw-chip">Market <b>${money(card.market_usd)}</b></span>${finishChips}</div>`;
+}
 function detailHeavyHtml() {
   const { data } = state.detail;
-  // Current-portfolio section sits directly under price history
-  // (Thomas, 2026-12-19), graded tables below it.
+  // Order (Thomas, 2026-12-19): price history, then Market + finish
+  // prices, then the current-portfolio section, graded tables last.
   return `<section class="history"><div class="history-head"><h3>Price history</h3></div>
       ${graphBlock('detail-' + data.card.product_id, data.history || [], 'market_usd',
         'Daily price history starts at go-live — this graph fills in as prices land.')}</section>
+    ${detailMarketHtml()}
     ${detailPortfolioHtml()}
     ${gradedSection(data)}`;
 }
@@ -1003,20 +1018,19 @@ function renderDetailBody(opts = {}) {
   const { data, portfolioId } = state.detail;
   const card = data.card;
   const p = state.portfolios.find((x) => x.id === portfolioId);
+  // Number/rarity/variant chips sit with set + name under the image
+  // (Thomas, 2026-12-19); Market + finish prices moved under the
+  // price-history graph (detailMarketHtml, in the heavy section).
   const meta = [
     card.number ? `#${card.number}` : '', card.rarity || '', card.variant || '',
   ].filter(Boolean).map((m) => `<span class="meta-chip">${esc(m)}</span>`).join('');
-  const finishes = data.finishes || card.finishes || [];
-  const finishChips = finishes.length > 1
-    ? finishes.map((f) => `<span class="meta-chip finish-chip-meta">${esc(f.sub_type || 'Default')} <b>${money(f.market_usd)}</b></span>`).join('')
-    : '';
   $('detail').className = `detail open${p ? '' : ' detail-from-statistics'}`;
   $('detail').innerHTML = `
     <button type="button" class="close-detail" data-action="close-detail" aria-label="Close details">×</button>
+    <div class="detail-img-wrap">${thumbImg(card, 'detail-img', true)}</div>
     <div class="detail-set">${setSymbol(card.symbol_url)}<span>${esc(card.set_name || '')}</span></div>
     <h2 id="detailTitle">${esc(card.name)}</h2>
-    <div class="detail-meta"><span class="meta-chip raw-chip">Market <b>${money(card.market_usd)}</b></span>${meta}${finishChips}</div>
-    <div class="detail-img-wrap">${thumbImg(card, 'detail-img', true)}</div>
+    ${meta ? `<div class="detail-meta">${meta}</div>` : ''}
     ${opts.deferHeavy
       ? '<div id="detailHeavy" data-pending="1"><div class="detail-heavy-placeholder" aria-busy="true"><span>Loading price history and graded prices…</span></div></div>'
       : `<div id="detailHeavy">${detailHeavyHtml()}</div>`}`;
