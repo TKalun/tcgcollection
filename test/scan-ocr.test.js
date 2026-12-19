@@ -219,3 +219,34 @@ test("set code: exact printed code promotes/readout, fuzzy does not", () => {
   assert.equal(fuzzy.promoted, null);
   assert.equal(ScanOcr.tieBreakReadout(absol, { ocrTexts: ["QUAL"] }).setCode, null);
 });
+
+test("detector-warp regression: 9->0 near miss scores, ambiguity does not promote", () => {
+  // Browser detector warp of Thomas's Absol photo read the tight zone
+  // as "4 0P063/004" at scale 2 (manual-corner local warp read
+  // 063/094). One-digit near miss with numerator exact = score 2.
+  const absol = [
+    { product_id: 1, number: "063/094", set_name: "ME02: Phantasmal Flames", set_code: "PFL" },
+    { product_id: 2, number: "063/165", set_name: "Temporal Forces", set_code: "TEF" },
+  ];
+  assert.equal(ScanOcr.scoreCandidateNumber("063/094", ["4 0P063/004"]), 2);
+  const r = ScanOcr.rerankCandidates(absol, { ocrTexts: ["4 0P063/004"] });
+  assert.equal(r.promoted, 0);
+  assert.equal(ScanOcr.tieBreakReadout(absol, { ocrTexts: ["4 0P063/004"] }).number, "063/094");
+  // Two candidates each one digit away: no promotion.
+  const rivals = [
+    { product_id: 1, number: "063/094", set_name: "A" },
+    { product_id: 2, number: "063/104", set_name: "B" },
+  ];
+  assert.equal(ScanOcr.rerankCandidates(rivals, { ocrTexts: ["063/004"] }).promoted, null);
+  // Two digits off, or part lengths differ: no evidence.
+  assert.equal(ScanOcr.scoreCandidateNumber("063/094", ["063/004".replace("63", "68")]), 0);
+  assert.equal(ScanOcr.scoreCandidateNumber("063/094", ["63/94"]), 3);
+  assert.equal(ScanOcr.scoreCandidateNumber("4/102", ["11/108"]), 0);
+  // Zone canvas upscales 3x (2x misread the bold 9); set-code box
+  // zone exists and is tried for modern candidates.
+  const ocrSrc = readFileSync(new URL("public/scan-ocr.js", root), "utf8");
+  assert.match(ocrSrc, /var scale = 3;/);
+  const cz = ScanOcr.setCodeZone(700, 980);
+  assert.ok(cz.x > 40 && cz.x + cz.w < 140 && cz.y > 980 * 0.93);
+  assert.match(ocrSrc, /setCodeZone\(cardCanvas\.width, cardCanvas\.height\)/);
+});
