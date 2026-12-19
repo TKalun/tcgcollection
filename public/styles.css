@@ -1004,8 +1004,10 @@ body.drawer-open{overflow:hidden}
 .top-card:hover{border-color:var(--line)}
 .top-card .rank{color:var(--gold-text); font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-weight:600; text-align:center}
 .top-card img{width:42px; height:auto; aspect-ratio:600/825; object-fit:contain; border-radius:4px; background:var(--surface-2)}
-.top-card strong{display:block; line-height:1.25; overflow-wrap:anywhere}
-.top-card small{display:block; color:var(--muted); font-weight:600; margin-top:2px}
+.top-card strong{display:block; line-height:1.25; overflow-wrap:break-word}
+.change-main{min-width:0}
+.top-card .top-market{display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 5px; margin-top:3px}
+.top-card small{display:block; color:var(--muted); font-weight:600; margin-top:2px; overflow-wrap:break-word}
 /* Per-card market price, in the same yellow as Market on the card
    tiles; the holding total at right stays green. */
 .top-card .top-market b{color:var(--gold-text);
@@ -1188,7 +1190,7 @@ body.drawer-open{overflow:hidden}
      otherwise win on source order. */
   .top-card.change-card{grid-template-columns:40px minmax(0,1fr); gap:2px 8px; padding:10px 0; align-items:start}
   .change-card:first-of-type{padding-top:6px}
-  .change-thumb{display:block; position:relative; width:40px}
+  .change-card .change-thumb{display:block; position:relative; width:40px}
   .change-card .change-thumb img{width:40px; display:block}
   .change-card .rank{position:absolute; top:-5px; left:-5px; z-index:1;
     display:flex; align-items:center; justify-content:center;
