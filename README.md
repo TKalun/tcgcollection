@@ -1262,3 +1262,14 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   top margin clears the Close pill (30px desktop / 48px phone).
   Insight variant same order minus portfolio section.
   Cache-bust ?v=2026-12-19f. No D1 writes.
+
+### Card price label: Market -> Raw (2026-12-19)
+- Thomas: rename wording of Market for card NM pricing to Raw.
+  Changed tiles, card-detail chip, Scan match price, Insight
+  top-holdings/movers card price, Raw sort header, Min/Max raw
+  filters (Portfolios + Explore), qty-sheet/condition-estimate and
+  graded-net wording, Info card-price explanation, Scan condition
+  aria labels, and CSV export header (Raw USD). Market page/nav,
+  Market Index, Market Movers/movers, Market breadth/history and
+  portfolio-comparison Market Value keep their names; internal
+  market_* names unchanged. Cache-bust ?v=2026-12-19g. No D1 writes.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-19f">
+<link rel="stylesheet" href="styles.css?v=2026-12-19g">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -125,10 +125,10 @@
               <select id="rarityFilter"><option value="">All rarities</option></select>
             </label>
             <div class="row2">
-              <label><span id="minRawLabel">Min market (USD)</span>
+              <label><span id="minRawLabel">Min raw (USD)</span>
                 <input id="minRaw" type="number" min="0" step="0.01" placeholder="0">
               </label>
-              <label><span id="maxRawLabel">Max market (USD)</span>
+              <label><span id="maxRawLabel">Max raw (USD)</span>
                 <input id="maxRaw" type="number" min="0" step="0.01" placeholder="No max">
               </label>
             </div>
@@ -156,7 +156,7 @@
         <button type="button" class="sort-head" data-sort-key="name">Card <span class="sort-arrow" aria-hidden="true">↕</span></button>
         <button type="button" class="sort-head" data-sort-key="qty">Qty <span class="sort-arrow" aria-hidden="true">↕</span></button>
         <button type="button" class="sort-head" data-sort-key="value">Total <span class="sort-arrow" aria-hidden="true">↕</span></button>
-        <button type="button" class="sort-head" data-sort-key="raw">Market <span class="sort-arrow" aria-hidden="true">↕</span></button>
+        <button type="button" class="sort-head" data-sort-key="raw">Raw <span class="sort-arrow" aria-hidden="true">↕</span></button>
       </div>
       <div class="cards" id="cards"></div>
       <div class="more-row" id="moreRow"></div>
@@ -196,10 +196,10 @@
               <select id="catalogueRarity"><option value="">All rarities</option></select>
             </label>
             <div class="row2">
-              <label><span id="catalogueMinRawLabel">Min market (USD)</span>
+              <label><span id="catalogueMinRawLabel">Min raw (USD)</span>
                 <input id="catalogueMinRaw" type="number" min="0" step="0.01" placeholder="0">
               </label>
-              <label><span id="catalogueMaxRawLabel">Max market (USD)</span>
+              <label><span id="catalogueMaxRawLabel">Max raw (USD)</span>
                 <input id="catalogueMaxRaw" type="number" min="0" step="0.01" placeholder="No max">
               </label>
             </div>
@@ -294,10 +294,10 @@
 
     <section class="panel info-notes" aria-labelledby="pricesSourcesHeading">
       <h2 id="pricesSourcesHeading">Prices and data sources</h2>
-      <p>Market prices come from <a href="https://tcgcsv.com/faq" target="_blank" rel="noopener">TCGCSV (tcgcsv.com)</a>, an independent free project that republishes TCGplayer market prices once a day, so prices here can lag the market by up to about a day. This site is not affiliated with TCGCSV or TCGplayer.</p>
-      <p>Market prices are Near Mint. Condition values are estimates — a percentage of the Near Mint market price: <strong>NM 100% · LP 85% · MP 75% · HP 60% · DMG 40%</strong>. Tap the qty on any card to split copies by condition and finish (for example Reverse Holofoil); totals value each copy at its finish's price with the condition estimate applied, while the Market price and First green badge stay Near Mint default finish. The + button always adds a Near Mint default-finish copy — use the qty sheet for played or other-finish copies — and − removes the worst condition first within the default finish. In Scan, each card’s condition is chosen in its own matches sheet.</p>
+      <p>Raw prices come from <a href="https://tcgcsv.com/faq" target="_blank" rel="noopener">TCGCSV (tcgcsv.com)</a>, an independent free project that republishes TCGplayer market prices once a day, so prices here can lag the market by up to about a day. This site is not affiliated with TCGCSV or TCGplayer.</p>
+      <p>Raw prices are Near Mint. Condition values are estimates — a percentage of the Near Mint raw price: <strong>NM 100% · LP 85% · MP 75% · HP 60% · DMG 40%</strong>. Tap the qty on any card to split copies by condition and finish (for example Reverse Holofoil); totals value each copy at its finish's price with the condition estimate applied, while the Raw price and First green badge stay Near Mint default finish. The + button always adds a Near Mint default-finish copy — use the qty sheet for played or other-finish copies — and − removes the worst condition first within the default finish. In Scan, each card’s condition is chosen in its own matches sheet.</p>
       <p>Prices are estimates for Near Mint raw (ungraded) cards. What a card actually sells for varies with condition, finish, language and where you sell it, and some cards have no current price — those show <span class="na-text">N/A</span> rather than a guessed figure. Nothing here is financial advice or a guarantee of sale value.</p>
-      <p>Graded PSA/TAG prices are periodic snapshots, not live quotes, and coverage varies by card; <span class="na-text">N/A</span> there means no recent sale was found. A “First green” badge marks the lowest grade where graded price − market price − grading fee clears <span id="footerThreshold">$25 <span class="cur-code">USD</span></span>, shipping excluded.</p>
+      <p>Graded PSA/TAG prices are periodic snapshots, not live quotes, and coverage varies by card; <span class="na-text">N/A</span> there means no recent sale was found. A “First green” badge marks the lowest grade where graded price − raw price − grading fee clears <span id="footerThreshold">$25 <span class="cur-code">USD</span></span>, shipping excluded.</p>
       <p>Prices are in USD. The CAD view converts them at <span id="fxRateText">1 USD = 1.4307 CAD (Dec 10, 2026, Frankfurter / ECB)</span>, the rate behind the USD/CAD button at the top of every page; the First green threshold is always worked out in USD first.</p>
     </section>
 
@@ -463,11 +463,11 @@
   <div class="condition-chooser-wrap" id="scanConditionWrap" hidden>
     <span class="condition-chooser-label" id="scanConditionLabel">Condition for this scan</span>
     <div class="condition-chooser" role="radiogroup" aria-labelledby="scanConditionLabel">
-      <button type="button" role="radio" aria-checked="true" data-scan-condition="NM" aria-label="Near Mint, 100% of Market">NM</button>
-      <button type="button" role="radio" aria-checked="false" data-scan-condition="LP" aria-label="Lightly Played, 85% of Market">LP</button>
-      <button type="button" role="radio" aria-checked="false" data-scan-condition="MP" aria-label="Moderately Played, 75% of Market">MP</button>
-      <button type="button" role="radio" aria-checked="false" data-scan-condition="HP" aria-label="Heavily Played, 60% of Market">HP</button>
-      <button type="button" role="radio" aria-checked="false" data-scan-condition="DMG" aria-label="Damaged, 40% of Market">DMG</button>
+      <button type="button" role="radio" aria-checked="true" data-scan-condition="NM" aria-label="Near Mint, 100% of Raw">NM</button>
+      <button type="button" role="radio" aria-checked="false" data-scan-condition="LP" aria-label="Lightly Played, 85% of Raw">LP</button>
+      <button type="button" role="radio" aria-checked="false" data-scan-condition="MP" aria-label="Moderately Played, 75% of Raw">MP</button>
+      <button type="button" role="radio" aria-checked="false" data-scan-condition="HP" aria-label="Heavily Played, 60% of Raw">HP</button>
+      <button type="button" role="radio" aria-checked="false" data-scan-condition="DMG" aria-label="Damaged, 40% of Raw">DMG</button>
     </div>
     <p class="condition-chooser-note" id="scanConditionNote"></p>
   </div>
@@ -484,10 +484,10 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-19f"></script>
-<script src="scan-match.js?v=2026-12-19f"></script>
-<script src="scan-embed.js?v=2026-12-19f"></script>
-<script src="scan-ocr.js?v=2026-12-19f"></script>
-<script src="app.js?v=2026-12-19f"></script>
+<script src="showcase-slice.js?v=2026-12-19g"></script>
+<script src="scan-match.js?v=2026-12-19g"></script>
+<script src="scan-embed.js?v=2026-12-19g"></script>
+<script src="scan-ocr.js?v=2026-12-19g"></script>
+<script src="app.js?v=2026-12-19g"></script>
 </body>
 </html>
