@@ -1376,3 +1376,18 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   visual span inside, single trigger, condition/photo unaffected.
 - Identified-as status line removed entirely (screenshot clarification);
   number/symbol readout footer kept. Cache-bust ?v=2026-12-19n. No D1 writes.
+
+### Scan finish selector (2026-12-19)
+- Thomas approved the mockup: Finish chip row under Condition in the
+  matches sheet, only when the chosen card has >1 finishes, chips
+  label + Raw price in the selected currency, default pre-selected,
+  per-scan like condition (no last-used, no Add-all batch chooser).
+- Choosing a finish updates the chosen match price/variant, album
+  thumbnail price + finish chip (Rev Holo/Holo short label), album
+  Total (condition factor x finish Raw), and Add all, which now
+  groups duplicates by product + finish and merges each group with
+  that finish's existing holdings (payload carries finish). Re-pick
+  of a different card resets finish to its default; re-tap of the
+  chosen card keeps it. Single-finish cards show no row. Candidate
+  and manual-search APIs already supplied finishes. Cache-bust
+  ?v=2026-12-19o. Tests 182/182. No D1 writes.

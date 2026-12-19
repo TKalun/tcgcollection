@@ -607,6 +607,19 @@ body[data-page="scan"] .back-to-top{bottom:calc(var(--page-nav-offset) + 10px + 
   color:var(--selection-ink); box-shadow:var(--selection-shadow);
   text-shadow:var(--selection-text-shadow)}
 .condition-chooser-note{font-size:13px; color:var(--faint); margin:7px 0 0}
+/* Scan finish chips (Thomas 2026-12-19 mockup): pill chips under the
+   condition selector, only for a chosen multi-finish card; the chosen
+   finish is solid yellow like the mockup. */
+.scan-finish-wrap{margin:12px 0 0}
+.scan-finish-wrap[hidden]{display:none!important}
+.scan-finish-chooser{display:flex; flex-wrap:wrap; gap:8px}
+.scan-finish-chooser button{min-height:40px; padding:7px 14px; border-radius:999px;
+  border:1px solid var(--line); background:transparent; color:var(--ink);
+  font:inherit; font-size:14px; font-weight:600; cursor:pointer}
+.scan-finish-chooser button:hover{border-color:var(--accent-border)}
+.scan-finish-chooser button[aria-checked="true"]{background:var(--accent);
+  border-color:var(--accent); color:var(--accent-ink); font-weight:700}
+.scan-finish-chooser .cur-code{font-size:11px; opacity:.75}
 /* Portfolios pull-out sidebar, at every width: a yellow-and-black tab fixed to the left
    edge opens a drawer with the portfolios, so they stay in reach however
    far down the cards you have scrolled — on desktop as well as phones.
@@ -1372,6 +1385,14 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
   padding:1px 6px; border-radius:999px; background:var(--amber-bg);
   border:1px solid var(--amber-border); color:var(--banner-ink);
   font-size:10.5px; font-weight:700; line-height:1.3}
+/* Non-default finish chip over the album thumbnail (teal, like the
+   tile finish chip); stacks above the condition chip when both show. */
+.scan-album-finish{position:absolute; left:4px; right:4px; bottom:26px; z-index:1;
+  padding:1px 6px; border-radius:999px; background:var(--green-bg-strong);
+  border:1px solid var(--green-border); color:var(--green-ink);
+  font-size:10.5px; font-weight:700; line-height:1.3;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.scan-album-finish.above-condition{bottom:46px}
 .scan-album-num{position:absolute; top:4px; left:4px; padding:1px 6px;
   border-radius:999px; background:var(--overlay-chip); border:1px solid var(--line);
   color:var(--muted); font-size:10.5px; font-weight:700; line-height:1.3}

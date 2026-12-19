@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-19n">
+<link rel="stylesheet" href="styles.css?v=2026-12-19o">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -295,7 +295,7 @@
     <section class="panel info-notes" aria-labelledby="pricesSourcesHeading">
       <h2 id="pricesSourcesHeading">Prices and data sources</h2>
       <p>Raw prices come from <a href="https://tcgcsv.com/faq" target="_blank" rel="noopener">TCGCSV (tcgcsv.com)</a>, an independent free project that republishes TCGplayer market prices once a day, so prices here can lag the market by up to about a day. This site is not affiliated with TCGCSV or TCGplayer.</p>
-      <p>Raw prices are Near Mint. Condition values are estimates — a percentage of the Near Mint raw price: <strong>NM 100% · LP 85% · MP 75% · HP 60% · DMG 40%</strong>. Tap the qty on any card to split copies by condition and finish (for example Reverse Holofoil); totals value each copy at its finish's price with the condition estimate applied, while the Raw price and First green badge stay Near Mint default finish. The + button always adds a Near Mint default-finish copy — use the qty sheet for played or other-finish copies — and − removes the worst condition first within the default finish. In Scan, each card’s condition is chosen in its own matches sheet.</p>
+      <p>Raw prices are Near Mint. Condition values are estimates — a percentage of the Near Mint raw price: <strong>NM 100% · LP 85% · MP 75% · HP 60% · DMG 40%</strong>. Tap the qty on any card to split copies by condition and finish (for example Reverse Holofoil); totals value each copy at its finish's price with the condition estimate applied, while the Raw price and First green badge stay Near Mint default finish. The + button always adds a Near Mint default-finish copy — use the qty sheet for played or other-finish copies — and − removes the worst condition first within the default finish. In Scan, each card’s condition and finish are chosen in its own matches sheet.</p>
       <p>Prices are estimates for Near Mint raw (ungraded) cards. What a card actually sells for varies with condition, finish, language and where you sell it, and some cards have no current price — those show <span class="na-text">N/A</span> rather than a guessed figure. Nothing here is financial advice or a guarantee of sale value.</p>
       <p>Graded PSA/TAG prices are periodic snapshots, not live quotes, and coverage varies by card; <span class="na-text">N/A</span> there means no recent sale was found. A “First green” badge marks the lowest grade where graded price − raw price − grading fee clears <span id="footerThreshold">$25 <span class="cur-code">USD</span></span>, shipping excluded.</p>
       <p>Prices are in USD. The CAD view converts them at <span id="fxRateText">1 USD = 1.4307 CAD (Dec 10, 2026, Frankfurter / ECB)</span>, the rate behind the USD/CAD button at the top of every page; the First green threshold is always worked out in USD first.</p>
@@ -471,6 +471,10 @@
     </div>
     <p class="condition-chooser-note" id="scanConditionNote"></p>
   </div>
+  <div class="scan-finish-wrap" id="scanFinishWrap" hidden>
+    <span class="condition-chooser-label" id="scanFinishLabel">Finish</span>
+    <div class="scan-finish-chooser" id="scanFinishChooser" role="radiogroup" aria-labelledby="scanFinishLabel"></div>
+  </div>
   <figure class="scan-entry-photo" id="scanEntryPhoto" hidden>
     <img id="scanEntryPhotoImg" alt="Your photo for the selected scan">
     <figcaption>Your photo</figcaption>
@@ -484,10 +488,10 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-19n"></script>
-<script src="scan-match.js?v=2026-12-19n"></script>
-<script src="scan-embed.js?v=2026-12-19n"></script>
-<script src="scan-ocr.js?v=2026-12-19n"></script>
-<script src="app.js?v=2026-12-19n"></script>
+<script src="showcase-slice.js?v=2026-12-19o"></script>
+<script src="scan-match.js?v=2026-12-19o"></script>
+<script src="scan-embed.js?v=2026-12-19o"></script>
+<script src="scan-ocr.js?v=2026-12-19o"></script>
+<script src="app.js?v=2026-12-19o"></script>
 </body>
 </html>

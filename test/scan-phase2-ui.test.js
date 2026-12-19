@@ -235,7 +235,7 @@ test("identify: candidates only — never auto-add, condition/Add-all unchanged"
   assert.match(app, /Scanner suggestions are never added automatically/);
   // Same sheet flow and per-scan condition default.
   assert.match(app, /scanResultsHtml\(entry, candidates, true\)/);
-  assert.match(app, /card: null, condition: 'NM', candidates: null/);
+  assert.match(app, /card: null, condition: 'NM', finish: '', candidates: null/);
   assert.match(html, /data-scan-condition="NM"/);
 });
 

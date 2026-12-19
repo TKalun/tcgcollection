@@ -1725,7 +1725,7 @@ function scanTieBreakReadoutHtml(entry) {
 }
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
-    card: null, condition: 'NM', candidates: null, confidence: null, identifying: false,
+    card: null, condition: 'NM', finish: '', candidates: null, confidence: null, identifying: false,
     waitingForIndex: false };
   state.scan.push(entry);
   if (scanMatcherReady()) {
@@ -1825,9 +1825,43 @@ async function identifyScanEntry(entry) {
     if (state.scanOpenId === entry.id) renderScanSheet(entry);
   }
 }
+/* Per-scan finish (Thomas 2026-12-19, approved mockup): chosen in the
+   matches sheet like condition, default pre-selected, no last-used and
+   no Add-all batch chooser. '' is the default finish; a named finish is
+   the exact prices sub_type. The row only exists when the chosen card
+   has more than one finish. */
+function scanFinishOptions(card) {
+  const finishes = (card && card.finishes) || [];
+  return finishes.length > 1 ? finishes : [];
+}
+function scanFinishShortLabel(finish) {
+  return { 'Reverse Holofoil': 'Rev Holo', Holofoil: 'Holo' }[finish] || finish;
+}
+function chooseScanCard(entry, card) {
+  // Re-picking a different printing resets finish to its default;
+  // re-tapping the chosen card keeps the per-scan finish.
+  if (!entry.card || entry.card.product_id !== card.product_id) entry.finish = '';
+  entry.card = card;
+  entry.tieBreak = null;
+}
 function scanEntryValue(e) {
-  if (!e.card || e.card.market_usd == null) return null;
-  return e.card.market_usd * CONDITION_FACTOR[e.condition];
+  if (!e.card) return null;
+  const raw = finishPrice(e.card, e.finish || '');
+  return raw == null ? null : raw * CONDITION_FACTOR[e.condition];
+}
+/* Add-all groups: duplicates stack per product + finish, conditions
+   counted inside each group. */
+function scanAdditions(scan) {
+  const additions = new Map();
+  for (const e of scan) {
+    const finish = e.finish || '';
+    const key = `${e.card.product_id}|${finish}`;
+    if (!additions.has(key)) additions.set(key, {
+      productId: e.card.product_id, finish,
+      counts: Object.fromEntries(CONDITIONS.map((c) => [c, 0])) });
+    additions.get(key).counts[e.condition] += 1;
+  }
+  return [...additions.values()];
 }
 function scanSuggested(e) {
   return !e.card && e.candidates && e.candidates.length ? e.candidates[0] : null;
@@ -1849,6 +1883,7 @@ function renderScanAlbum() {
           : `<span class="scan-unidentified">${e.photoUrl ? `<img src="${esc(e.photoUrl)}" alt="">` : '?'}</span>`}
         ${suggested ? '<span class="scan-suggested-badge" title="Unconfirmed suggestion">?</span>' : ''}
         ${e.condition !== 'NM' ? `<span class="scan-album-condition">${e.condition}</span>` : ''}
+        ${e.card && e.finish ? `<span class="scan-album-finish${e.condition !== 'NM' ? ' above-condition' : ''}" title="${esc(e.finish)}">${esc(scanFinishShortLabel(e.finish))}</span>` : ''}
         <span class="scan-album-price">${e.card ? money(scanEntryValue(e))
           : suggested ? `${money(suggested.market_usd * CONDITION_FACTOR[e.condition])} ?`
           : e.identifying ? 'Matching…' : e.waitingForIndex ? 'Preparing…' : 'Tap to identify'}</span>
@@ -1893,8 +1928,20 @@ function renderScanSheet(entry) {
     b.setAttribute('aria-checked', String(b.dataset.scanCondition === entry.condition)));
   const val = scanEntryValue(entry);
   $('scanConditionNote').textContent = entry.card
-    ? `${CONDITION_NAME[entry.condition]} estimate: ${moneyText(val)} (${Math.round(CONDITION_FACTOR[entry.condition] * 100)}% of Raw).`
+    ? `${CONDITION_NAME[entry.condition]} estimate: ${moneyText(val)} (${Math.round(CONDITION_FACTOR[entry.condition] * 100)}% of ${entry.finish ? `${entry.finish} ` : ''}Raw).`
     : 'Condition applies once the card is identified.';
+  // Finish row under Condition, only for a chosen multi-finish card.
+  const finishOptions = scanFinishOptions(entry.card);
+  if (entry.finish && !finishOptions.some((f) => (f.finish || '') === entry.finish))
+    entry.finish = '';
+  $('scanFinishWrap').hidden = !finishOptions.length;
+  $('scanFinishChooser').innerHTML = finishOptions.map((f) => {
+    const finish = f.finish || '';
+    const label = f.sub_type || 'Default';
+    return `<button type="button" role="radio" aria-checked="${finish === (entry.finish || '')}"
+      data-action="scan-finish" data-finish="${esc(finish)}"
+      aria-label="${esc(label)} finish, Raw ${moneyText(f.market_usd)}">${esc(label)} · ${money(f.market_usd)}</button>`;
+  }).join('');
   const photo = $('scanEntryPhoto');
   if (entry.photoUrl) { photo.hidden = false; $('scanEntryPhotoImg').src = entry.photoUrl; }
   else photo.hidden = true;
@@ -1932,13 +1979,15 @@ function scanResultsHtml(entry, list, isCandidate) {
     // The whole match row is the choose control (Thomas 2026-12-19);
     // "Use this" stays as the visual affordance inside it, as a span so
     // there is exactly one interactive element / one trigger per row.
+    const shownRaw = chosen ? finishPrice(c, entry.finish || '') : c.market_usd;
+    const shownVariant = chosen ? finishLabel(c, entry.finish || '') : c.variant;
     return `<button type="button" class="scan-match ${chosen ? 'chosen' : ''} ${chosen || (isCandidate && i === 0) ? 'best' : ''}"
         data-action="scan-use" data-id="${c.product_id}" aria-pressed="${chosen}"
         aria-label="${chosen ? 'Chosen' : 'Use'} ${esc(c.name)}${c.number ? ` number ${esc(c.number)}` : ''}${c.set_name ? ` from ${esc(c.set_name)}` : ''}">
       ${thumbImg(c)}
       <span class="scan-match-main"><span class="catalogue-name">${esc(c.name)}</span>
-        <span class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', c.variant || ''].filter(Boolean).join(' · '))}</span></span>
-        <span class="scan-market-price"><span>Raw</span><strong>${money(c.market_usd)}</strong></span></span>
+        <span class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', shownVariant || ''].filter(Boolean).join(' · '))}</span></span>
+        <span class="scan-market-price"><span>Raw</span><strong>${money(shownRaw)}</strong></span></span>
       <span class="scan-match-side">
         ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}
@@ -2351,23 +2400,19 @@ async function scanAddAll(portfolioId) {
     $('scanAddAllNote').textContent = `${unidentified.length} scan${unidentified.length === 1 ? ' is' : 's are'} still unconfirmed — tap each one in the album and tap its match before adding all. Scanner suggestions are never added automatically.`;
     return false;
   }
-  // Aggregate additions per product/condition, merge with existing holdings,
-  // and write explicit per-condition quantities.
-  const additions = new Map();
-  for (const e of state.scan) {
-    const key = e.card.product_id;
-    if (!additions.has(key)) additions.set(key, Object.fromEntries(CONDITIONS.map((c) => [c, 0])));
-    additions.get(key)[e.condition] += 1;
-  }
+  // Aggregate additions per product/finish/condition, merge with the
+  // existing holdings of that same finish, and write explicit
+  // per-condition quantities. Other finishes stay untouched.
+  const additions = scanAdditions(state.scan);
   const data = await apiGet(`/api/portfolios/${portfolioId}/cards`);
-  // Scans add the default finish (no scan finish selector yet); merge with
-  // default-finish holdings only so other finishes are left untouched.
-  const existing = new Map((data.cards || []).map((c) => [c.product_id, holdingsMap(c, '')]));
-  for (const [productId, add] of additions) {
-    const map = existing.get(productId) || Object.fromEntries(CONDITIONS.map((c) => [c, 0]));
-    for (const c of CONDITIONS) map[c] += add[c];
+  const existingCards = new Map((data.cards || []).map((c) => [c.product_id, c]));
+  for (const { productId, finish, counts } of additions) {
+    const existingCard = existingCards.get(productId);
+    const map = existingCard ? holdingsMap(existingCard, finish)
+      : Object.fromEntries(CONDITIONS.map((c) => [c, 0]));
+    for (const c of CONDITIONS) map[c] += counts[c];
     await apiPost('/api/holdings/adjust',
-      { portfolioId, productId, setConditionQty: map, finish: '' });
+      { portfolioId, productId, setConditionQty: map, finish });
   }
   return true;
 }
@@ -3362,13 +3407,23 @@ async function onActionClick(e) {
       break;
     }
     case 'scan-search': runScanSearch(); break;
+    case 'scan-finish': {
+      const entry = state.scan.find((x) => x.id === state.scanOpenId);
+      if (entry && entry.card) {
+        entry.finish = t.dataset.finish || '';
+        const q = $('scanSearchInput') ? $('scanSearchInput').value : '';
+        renderScanSheet(entry);
+        if (q) $('scanSearchInput').value = q;
+        renderScanAlbum();
+      }
+      break;
+    }
     case 'scan-use': {
       const entry = state.scan.find((x) => x.id === state.scanOpenId);
       const card = state.scanResults.find((c) => c.product_id === id)
         || (entry && (entry.candidates || []).find((c) => c.product_id === id));
       if (entry && card) {
-        entry.card = card;
-        entry.tieBreak = null;
+        chooseScanCard(entry, card);
         renderScanSheet(entry);
         renderScanAlbum();
         $('scanMatchStatus').textContent = ''; // no identified-as line (Thomas 2026-12-19)
