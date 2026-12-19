@@ -1146,3 +1146,35 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   shutter + torch/cancel also get flex-shrink:0, aspect-ratio:1,
   box-sizing:border-box. Row total 48+80+48+gaps fits 320px.
   Cache-bust ?v=2026-12-18j.
+
+### Scanner number/symbol tie-breaker (2026-12-18 night MST)
+- Thomas approved building OCR card-number reading + set-symbol
+  matching after learning the enhanced scanner never reads set/number.
+- New `public/scan-ocr.js`: Tesseract.js 6.0.1 (Apache-2.0) worker,
+  eng best_int, whitelist + single-line PSM on tight bottom-corner
+  zones of a new 700x980 straightened card canvas from
+  `ScanEmbed.identify(..., {wantCardCanvas:true})`. Downloads in
+  background behind the enhanced scanner (~7 MB; panel copy now
+  ~55 MB total), worker starts on Scan open, data-saver respected,
+  matches sheet shows immediately and re-ranks async. Early exit on
+  exact candidate number.
+- Re-rank rules conservative: unique exact number (score 3) or unique
+  strong (2, no rival) promotes with "Number match <number>" badge;
+  symbol only if score >=0.78 and margin >=0.10 over a different-set
+  candidate, badge "Set symbol match"; number evidence beats symbol.
+  Weak/absent reads: order unchanged, nothing shown. Never auto-adds.
+- Symbol matching is candidate-guided (no all-sets index shipped):
+  candidates' own `symbol_url` images -> 32x32 shape masks, mask +
+  edge correlation over bottom-corner regions, multi-scale; CORS
+  failures skip silently. Runs only if OCR did not resolve.
+- Benchmarks (simulated): photo-scale straightened cards (700x980,
+  70 catalogue cards, rendered number text, sleeve/toploader glare)
+  number read 70/70 clean, 68/70 sleeve, 69/70 toploader (tight zones,
+  PSM 7; wide strips were ~27% and catalogue-resolution 245px images
+  ~7% — hence the high-res warp). Symbol synthetic shapes: top-1
+  60/60 clean, 50/60 sleeve/toploader; confident-threshold hits were
+  always correct. Real printed symbols are smaller/detailed — phone
+  test is the verdict. PaddleOCR ONNX model package was evaluated but
+  not used (failed an execution-risk check; not loaded).
+- Tests 156/156 (new test/scan-ocr.test.js). Cache-bust
+  `?v=2026-12-19a`. Info attribution for Tesseract.js added.

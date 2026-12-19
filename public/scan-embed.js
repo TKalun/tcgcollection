@@ -819,15 +819,25 @@
         var outputs = {};
         names.forEach(function (n) { outputs[n] = out[n]; });
         var det = decodeDetector(outputs, dt.meta, opts);
-        var card, source;
-        if (det) { card = warpQuad(img, det.quad); source = "detector"; }
+        var card, source, cardHi = null;
+        if (det) {
+          card = warpQuad(img, det.quad); source = "detector";
+          /* High-res straightened card for the OCR/symbol tie-breaker
+             (number text is ~8px at embedder size, unreadable). */
+          if (opts.wantCardCanvas) cardHi = warpQuad(img, det.quad, 700, 980);
+        }
         else if (cropRect) {
           card = resizeImageData(cropImageData(img, cropRect), EMBED_W, EMBED_H);
           source = "guide-crop";
+          if (opts.wantCardCanvas)
+            cardHi = resizeImageData(cropImageData(img, cropRect), 700, 980);
         } else {
           card = resizeImageData(
             cropImageData(img, centreCardRect(img.width, img.height)), EMBED_W, EMBED_H);
           source = "centre-crop";
+          if (opts.wantCardCanvas)
+            cardHi = resizeImageData(
+              cropImageData(img, centreCardRect(img.width, img.height)), 700, 980);
         }
         var et = embedderTensor(card);
         var efeeds = {};
@@ -849,6 +859,13 @@
           matches.source = source;
           matches.provider = runtime.provider;
           matches.timings = timings;
+          if (cardHi && typeof document !== "undefined") {
+            var cc = document.createElement("canvas");
+            cc.width = cardHi.width; cc.height = cardHi.height;
+            cc.getContext("2d").putImageData(
+              new ImageData(cardHi.data, cardHi.width, cardHi.height), 0, 0);
+            matches.cardCanvas = cc;
+          }
           return matches;
         });
       });

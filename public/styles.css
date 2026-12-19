@@ -1569,6 +1569,9 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
   background:var(--surface-2); border:1px solid var(--line-strong);
   color:var(--muted); font-size:12px; font-weight:700; white-space:nowrap}
 .scan-match.best .scan-confidence{color:var(--green)}
+.scan-tiebreak-badge{display:inline-block; padding:3px 9px; border-radius:999px;
+  background:var(--surface-2); border:1px solid var(--green);
+  color:var(--green); font-size:12px; font-weight:700; white-space:nowrap}
 .scan-none{color:var(--muted); font-size:14px; margin:14px 0 0}
 .scan-none a{color:var(--gold-text); font-weight:600}
 /* Flex layouts above would otherwise override the hidden attribute. */
