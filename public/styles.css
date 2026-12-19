@@ -1464,14 +1464,22 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 .scan-camera-controls[hidden]{display:none!important}
 .scan-actions .scan-icon-btn{flex:0 0 48px; width:48px; height:48px; min-height:48px;
   border-radius:50%; padding:0; display:grid; place-items:center}
-.scan-icon-btn svg{width:22px; height:22px}
+.scan-icon-btn svg{width:22px; height:22px; display:block}
 .scan-icon-btn.scan-btn-invisible{visibility:hidden}
 #scanTorch[aria-pressed="true"]{background:var(--accent); border-color:var(--accent-border); color:var(--accent-ink)}
-.scan-actions .scan-capture-btn{flex:1 1 auto; min-height:56px; border-radius:999px;
+/* Flat-yellow pills (Take photo + Open camera). They carry .primary
+   for layout, but must NOT inherit the selection gradient's label
+   treatment: --selection-text-shadow is a dark halo designed for
+   cream text on the gradient's black centre, and on flat yellow
+   with dark ink it reads as blur (Thomas, 2026-12-18). Same for
+   the inset selection shadow and the gradient hover. */
+.scan-actions .scan-capture-btn,.scan-actions .scan-open-btn{flex:1 1 auto; min-height:56px; border-radius:999px;
   background:var(--accent); border-color:var(--accent-border); color:var(--accent-ink);
-  font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:10px}
-.scan-capture-btn svg{width:24px; height:24px; flex:0 0 auto}
-.scan-capture-btn:active{background:var(--accent-hover)}
+  font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:10px;
+  text-shadow:none; box-shadow:none; -webkit-font-smoothing:antialiased}
+.scan-actions .scan-capture-btn:hover,.scan-actions .scan-open-btn:hover{background:var(--accent-hover)}
+.scan-capture-btn svg,.scan-open-btn svg{width:24px; height:24px; flex:0 0 auto; display:block}
+.scan-capture-btn:active,.scan-open-btn:active{background:var(--accent-hover)}
 .scan-status{color:var(--muted); font-size:14px; margin:12px 0 0; min-height:21px}
 .scan-status.error{color:var(--danger-ink)}
 /* Add all (fixed under Reset scan) opens the popup that adds the

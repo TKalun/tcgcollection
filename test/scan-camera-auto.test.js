@@ -119,7 +119,12 @@ test("camera controls: torch left, wide Take photo pill centre, cancel right", (
   assert.match(row, /aria-label="Cancel camera"/);
   assert.match(row, /scan-capture-btn[\s\S]*?<svg[\s\S]*?<span>Take photo<\/span>/);
   assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; width:48px; height:48px; min-height:48px;/);
-  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:1 1 auto; min-height:56px; border-radius:999px;/);
+  assert.match(css, /\.scan-actions \.scan-capture-btn,\.scan-actions \.scan-open-btn\{flex:1 1 auto; min-height:56px; border-radius:999px;/);
+  // Blurry-label regression: flat-yellow pills must not inherit the
+  // selection gradient's dark text-shadow halo / inset shadow / hover.
+  assert.match(css, /\.scan-open-btn\{[\s\S]*?text-shadow:none; box-shadow:none;/);
+  assert.match(css, /\.scan-capture-btn:hover,\.scan-actions \.scan-open-btn:hover\{background:var\(--accent-hover\)\}/);
+  assert.match(html, /scan-open-btn[\s\S]*?<svg[\s\S]*?<span>Open camera<\/span>/);
   assert.match(css, /#scanTorch\[aria-pressed="true"\]\{background:var\(--accent\)/);
   assert.match(css, /\.scan-icon-btn\.scan-btn-invisible\{visibility:hidden\}/);
   assert.match(app, /torchBtn\.classList\.toggle\('scan-btn-invisible', !caps\.torch\)/);
