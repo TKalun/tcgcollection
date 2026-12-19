@@ -913,10 +913,36 @@ async function openDetail(productId, context) {
 }
 function detailHeavyHtml() {
   const { data } = state.detail;
+  // Current-portfolio section sits directly under price history
+  // (Thomas, 2026-12-19), graded tables below it.
   return `<section class="history"><div class="history-head"><h3>Price history</h3></div>
       ${graphBlock('detail-' + data.card.product_id, data.history || [], 'market_usd',
         'Daily price history starts at go-live — this graph fills in as prices land.')}</section>
+    ${detailPortfolioHtml()}
     ${gradedSection(data)}`;
+}
+function detailPortfolioHtml() {
+  const { portfolioId } = state.detail;
+  const tile = detailCardAsTile();
+  const p = state.portfolios.find((x) => x.id === portfolioId);
+  if (!p) return '';
+  const condLines = (tile.holdings || []).map((h) => {
+    const market = finishPrice(tile, h.finish || '');
+    const each = market == null ? null : market * CONDITION_FACTOR[h.condition];
+    const label = h.finish ? `${esc(h.finish)} · ` : '';
+    return `<div class="condition-breakdown-row"><span class="cond-name">${label}<strong>${h.condition}</strong> ×${h.qty}</span>
+      <span class="cond-each">${each == null ? '' : `${money(each)} each`}</span>
+      <span class="cond-line">${money(each == null ? null : each * h.qty)}</span></div>`;
+  }).join('');
+  return `<div class="detail-current-list">
+      <div class="detail-current-list-top">
+        <div class="detail-current-list-main"><span>Current portfolio</span><strong>${esc(p.name)}</strong></div>
+        <div class="detail-qty"><span>Qty</span>${stepperHtml(tile, 'detail')}</div>
+      </div>
+      <div class="detail-current-list-bottom">
+        <div class="detail-conditions">${condLines || '<div class="condition-breakdown-row"><span class="cond-name">Not in this portfolio yet</span></div>'}</div>
+        <div class="detail-total"><span>Total</span><b>${money(totalUsd(tile))}</b></div>
+      </div></div>`;
 }
 function scheduleDetailHeavy(seq) {
   // Graph SVG + graded grid are below the fold; paint them after the
@@ -976,25 +1002,7 @@ function renderDetailBody(opts = {}) {
   if (!state.detail) return;
   const { data, portfolioId } = state.detail;
   const card = data.card;
-  const tile = detailCardAsTile();
   const p = state.portfolios.find((x) => x.id === portfolioId);
-  const condLines = (tile.holdings || []).map((h) => {
-    const market = finishPrice(tile, h.finish || '');
-    const each = market == null ? null : market * CONDITION_FACTOR[h.condition];
-    const label = h.finish ? `${esc(h.finish)} · ` : '';
-    return `<div class="condition-breakdown-row"><span class="cond-name">${label}<strong>${h.condition}</strong> ×${h.qty}</span>
-      <span class="cond-each">${each == null ? '' : `${money(each)} each`}</span>
-      <span class="cond-line">${money(each == null ? null : each * h.qty)}</span></div>`;
-  }).join('');
-  const header = p ? `<div class="detail-current-list">
-      <div class="detail-current-list-top">
-        <div class="detail-current-list-main"><span>Current portfolio</span><strong>${esc(p.name)}</strong></div>
-        <div class="detail-qty"><span>Qty</span>${stepperHtml(tile, 'detail')}</div>
-      </div>
-      <div class="detail-current-list-bottom">
-        <div class="detail-conditions">${condLines || '<div class="condition-breakdown-row"><span class="cond-name">Not in this portfolio yet</span></div>'}</div>
-        <div class="detail-total"><span>Total</span><b>${money(totalUsd(tile))}</b></div>
-      </div></div>` : '';
   const meta = [
     card.number ? `#${card.number}` : '', card.rarity || '', card.variant || '',
   ].filter(Boolean).map((m) => `<span class="meta-chip">${esc(m)}</span>`).join('');
@@ -1005,7 +1013,6 @@ function renderDetailBody(opts = {}) {
   $('detail').className = `detail open${p ? '' : ' detail-from-statistics'}`;
   $('detail').innerHTML = `
     <button type="button" class="close-detail" data-action="close-detail" aria-label="Close details">×</button>
-    ${header}
     <div class="detail-set">${setSymbol(card.symbol_url)}<span>${esc(card.set_name || '')}</span></div>
     <h2 id="detailTitle">${esc(card.name)}</h2>
     <div class="detail-meta"><span class="meta-chip raw-chip">Market <b>${money(card.market_usd)}</b></span>${meta}${finishChips}</div>

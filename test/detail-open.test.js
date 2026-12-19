@@ -55,3 +55,20 @@ test("backdrop fades; animation is transform/opacity only", () => {
   assert.match(css, /@keyframes backdrop-in\{from\{opacity:0\}to\{opacity:1\}\}/);
   assert.match(css, /@keyframes sheet-in-right\{from\{transform:translateX\(105%\)\}/);
 });
+
+test("current-portfolio section sits under price history, above graded", () => {
+  const heavy = app.slice(app.indexOf("function detailHeavyHtml"),
+    app.indexOf("function scheduleDetailHeavy"));
+  assert.ok(heavy.indexOf("Price history") < heavy.indexOf("${detailPortfolioHtml()}"));
+  assert.ok(heavy.indexOf("${detailPortfolioHtml()}") < heavy.indexOf("${gradedSection(data)}"));
+  // Not rendered at the top of the sheet any more.
+  const body = app.slice(app.indexOf("function renderDetailBody"),
+    app.indexOf("/* ---------- Insight ---------- */"));
+  assert.doesNotMatch(body, /detail-current-list/);
+  assert.doesNotMatch(body, /\$\{header\}/);
+  // Insight variant: no portfolio -> empty section.
+  assert.match(app, /function detailPortfolioHtml\(\) \{[\s\S]*?if \(!p\) return '';/);
+  // Section margins no longer clear the close button.
+  assert.match(css, /\.detail-current-list\{margin:16px 0;/);
+  assert.doesNotMatch(css, /\.detail-current-list\{margin:(0 58px|54px)/);
+});

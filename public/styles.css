@@ -810,7 +810,7 @@ body.drawer-open{overflow:hidden}
    Statistics none of this header shows at all — the sheet starts at the
    set icon and name, with only the close button above it — so a card
    can't be added to or removed from a portfolio there. */
-.detail-current-list{margin:0 58px 16px 0; padding:12px 14px; border-radius:12px;
+.detail-current-list{margin:16px 0; padding:12px 14px; border-radius:12px;
   background:var(--surface-2); border:1px solid var(--line-strong)}
 /* Header top row: portfolio name left, qty stepper right, as before.
    Header bottom row: the owned-condition lines left-aligned under
@@ -1774,7 +1774,7 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   /* Full width under the Close pill, so the selected portfolio and the
      right-aligned qty stepper sit on one row instead of squeezing
      into the space left of Close. */
-  .detail-current-list{margin:54px 0 16px; padding:12px}
+  .detail-current-list{margin:16px 0; padding:12px}
   .detail-current-list-top{gap:10px}
   .detail-current-list-bottom{gap:10px; margin-top:8px; padding-top:8px}
   .detail-current-list-main strong{font-size:17px}
