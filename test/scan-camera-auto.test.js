@@ -6,13 +6,15 @@ import vm from "node:vm";
 const root = new URL("..", import.meta.url);
 const app = readFileSync(new URL("public/app.js", root), "utf8");
 const html = readFileSync(new URL("public/index.html", root), "utf8");
+const css = readFileSync(new URL("public/styles.css", root), "utf8");
 
 /* Extract the real camera lifecycle functions from app.js and run them
    against a mocked DOM + getUserMedia. */
 function harness(getUserMedia) {
   const els = {};
   const el = (id) => els[id] ??= {
-    id, hidden: false, srcObject: null, textContent: "",
+    id, hidden: false, srcObject: null, textContent: "", disabled: false,
+    classList: { _s: new Set(), toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
     setAttribute() {}, play: async () => {},
   };
   const statuses = [];
@@ -54,7 +56,7 @@ test("entering Scan auto-starts camera once; leaving stops tracks", async () => 
   await tick(); await tick();
   assert.equal(calls, 1);
   assert.equal(sandbox.state.cameraStream, stream);
-  assert.equal(els.scanCapture.hidden, false);
+  assert.equal(els.scanCameraControls.hidden, false);
   sandbox.leaveScanCamera();
   assert.equal(stream.track.stopped, true);
   assert.equal(sandbox.state.cameraStream, null);
@@ -107,4 +109,18 @@ test("route wiring: Scan entry auto-starts, leaving stops, album untouched", () 
   assert.match(app, /\$\('scanStopCamera'\)\.addEventListener\('click', cancelCamera\);/);
   assert.doesNotMatch(app.slice(app.indexOf("function autoStartCamera"), app.indexOf("/* Tap-to-focus")), /state\.scan = \[\]/);
   assert.match(html, /Camera opens automatically/);
+});
+
+test("camera controls: torch left, wide Take photo pill centre, cancel right", () => {
+  const row = html.slice(html.indexOf('id="scanCameraControls"'), html.indexOf('id="scanCameraAppBtn"'));
+  assert.ok(row.indexOf('id="scanTorch"') < row.indexOf('id="scanCapture"'));
+  assert.ok(row.indexOf('id="scanCapture"') < row.indexOf('id="scanStopCamera"'));
+  assert.match(row, /aria-label="Torch"/);
+  assert.match(row, /aria-label="Cancel camera"/);
+  assert.match(row, /scan-capture-btn[\s\S]*?<svg[\s\S]*?<span>Take photo<\/span>/);
+  assert.match(css, /\.scan-actions \.scan-icon-btn\{flex:0 0 48px; width:48px; height:48px; min-height:48px;/);
+  assert.match(css, /\.scan-actions \.scan-capture-btn\{flex:1 1 auto; min-height:56px; border-radius:999px;/);
+  assert.match(css, /#scanTorch\[aria-pressed="true"\]\{background:var\(--accent\)/);
+  assert.match(css, /\.scan-icon-btn\.scan-btn-invisible\{visibility:hidden\}/);
+  assert.match(app, /torchBtn\.classList\.toggle\('scan-btn-invisible', !caps\.torch\)/);
 });

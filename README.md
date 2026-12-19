@@ -1094,3 +1094,8 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   getUserMedia lifecycle — enter starts once, leave stops, Cancel
   respected, denied fallback, rapid-switch late stream dropped).
   Cache-bust ?v=2026-12-18f.
+- Camera controls layout (same evening): torch (small round
+  flashlight icon, yellow when on, slot reserved when unsupported)
+  left, wide yellow Take photo pill with camera icon centre, small
+  round ✕ cancel right; 48px icon buttons, 56px pill.
+  Cache-bust ?v=2026-12-18g. Tests 147/147.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-18f">
+<link rel="stylesheet" href="styles.css?v=2026-12-18g">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -233,9 +233,11 @@
         </div>
         <div class="scan-actions">
           <button type="button" class="primary" id="scanStartCamera">Open camera</button>
-          <button type="button" class="primary" id="scanCapture" hidden>Take photo</button>
-          <button type="button" id="scanTorch" hidden aria-pressed="false">Torch</button>
-          <button type="button" id="scanStopCamera" hidden>Cancel camera</button>
+          <div class="scan-camera-controls" id="scanCameraControls" hidden>
+            <button type="button" class="scan-icon-btn" id="scanTorch" aria-pressed="false" aria-label="Torch" title="Torch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h6l1 5H8l1-5Z"/><path d="M8 7h8l-1.2 4.2a2 2 0 0 1-1.9 1.3h-1.8a2 2 0 0 1-1.9-1.3L8 7Z"/><path d="M10.5 12.5v7a1.5 1.5 0 0 0 3 0v-7"/></svg></button>
+            <button type="button" class="primary scan-capture-btn" id="scanCapture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14" r="3.6"/></svg><span>Take photo</span></button>
+            <button type="button" class="scan-icon-btn" id="scanStopCamera" aria-label="Cancel camera" title="Cancel camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+          </div>
           <button type="button" id="scanCameraAppBtn">Use phone camera app</button>
           <button type="button" id="scanUploadBtn">Upload a photo</button>
         </div>
@@ -482,9 +484,9 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-18f"></script>
-<script src="scan-match.js?v=2026-12-18f"></script>
-<script src="scan-embed.js?v=2026-12-18f"></script>
-<script src="app.js?v=2026-12-18f"></script>
+<script src="showcase-slice.js?v=2026-12-18g"></script>
+<script src="scan-match.js?v=2026-12-18g"></script>
+<script src="scan-embed.js?v=2026-12-18g"></script>
+<script src="app.js?v=2026-12-18g"></script>
 </body>
 </html>

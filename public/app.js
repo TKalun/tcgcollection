@@ -1808,8 +1808,7 @@ async function startCamera(opts = {}) {
     video.hidden = false;
     $('scanPlaceholder').hidden = true;
     $('scanStartCamera').hidden = true;
-    $('scanCapture').hidden = false;
-    $('scanStopCamera').hidden = false;
+    $('scanCameraControls').hidden = false;
     const track = stream.getVideoTracks()[0] || null;
     state.cameraTrack = track;
     state.cameraTorchOn = false;
@@ -1827,7 +1826,9 @@ async function startCamera(opts = {}) {
     }
     if (stale()) { stopCamera(); return; }
     const torchBtn = $('scanTorch');
-    torchBtn.hidden = !caps.torch;
+    // Reserve the torch slot when unsupported so Take photo stays centred.
+    torchBtn.classList.toggle('scan-btn-invisible', !caps.torch);
+    torchBtn.disabled = !caps.torch;
     torchBtn.setAttribute('aria-pressed', 'false');
     await video.play().catch(() => {});
     if (stale()) { stopCamera(); return; }
@@ -1878,9 +1879,7 @@ function stopCamera() {
   $('scanVideo').srcObject = null;
   $('scanPlaceholder').hidden = false;
   $('scanStartCamera').hidden = false;
-  $('scanCapture').hidden = true;
-  $('scanStopCamera').hidden = true;
-  $('scanTorch').hidden = true;
+  $('scanCameraControls').hidden = true;
   $('scanFocusRing').hidden = true;
 }
 /* Tap-to-focus: pointsOfInterest in normalized frame coordinates where
