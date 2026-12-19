@@ -1511,7 +1511,9 @@ function ensureScanEmbed(activate) {
    Downloads in the background behind the enhanced scanner (~7 MB,
    data-saver respected), worker starts on Scan open, matches sheet
    shows immediately and re-ranks when the read lands. Never
-   auto-adds; weak/absent reads change nothing and show nothing. */
+   auto-adds; weak/absent reads change no order, and the sheet footer
+   reports what was read (number / set symbol) or that neither could
+   be read, so Thomas knows to check the printing himself. */
 let scanOcrPromise = null;
 function ensureScanOcr(activate) {
   if (!window.ScanOcr || !state.user) return Promise.resolve();
@@ -1528,25 +1530,54 @@ async function tieBreakScanEntry(entry, cardCanvas) {
       entry.candidates.length < 2 || entry.card) return;
   const distinct = new Set(entry.candidates.map((c) => `${c.number}|${c.set_name}`));
   if (distinct.size < 2) return;
+  let before = null;
   try {
     await ensureScanOcr(true);
     if (!ScanOcr.isReady() || entry.card) return;
-    const before = entry.candidates;
+    before = entry.candidates;
+    entry.tieBreak = 'checking';
+    if (state.scanOpenId === entry.id) renderScanSheet(entry);
     const texts = await ScanOcr.readNumberTexts(cardCanvas, before);
     let result = ScanOcr.rerankCandidates(before, { ocrTexts: texts });
+    let symbolScores = null;
     if (result.promoted === null) {
-      const symbolScores = await ScanOcr.symbolScoresFor(cardCanvas, before);
+      symbolScores = await ScanOcr.symbolScoresFor(cardCanvas, before);
       result = ScanOcr.rerankCandidates(before, { ocrTexts: texts, symbolScores });
     }
     if (entry.candidates !== before || entry.card) return; // superseded
-    if (result.promoted === null) return;
-    entry.candidates = result.order.map((i) => before[i]);
-    entry.scanBadges = new Map();
-    result.badges.forEach((label, i) =>
-      entry.scanBadges.set(before[i].product_id, label));
+    entry.tieBreak = ScanOcr.tieBreakReadout(before,
+      { ocrTexts: texts, symbolScores }, result);
+    if (result.promoted !== null) {
+      entry.candidates = result.order.map((i) => before[i]);
+      entry.scanBadges = new Map();
+      result.badges.forEach((label, i) =>
+        entry.scanBadges.set(before[i].product_id, label));
+    }
     renderScanAlbum();
     if (state.scanOpenId === entry.id) renderScanSheet(entry);
-  } catch { /* tie-breaker failure is silent by design */ }
+  } catch {
+    /* A failed read is reported as couldn't-read, not hidden. */
+    if (before && entry.candidates === before && !entry.card) {
+      entry.tieBreak = { number: null, symbolSet: null, symbolUrl: null };
+      if (state.scanOpenId === entry.id) renderScanSheet(entry);
+    }
+  }
+}
+/* Footer readout under the matches: what the number/symbol check
+   read, or that it could not. Enhanced-scanner path only (entry.
+   tieBreak is only set there); cleared when a card is chosen. */
+function scanTieBreakReadoutHtml(entry) {
+  if (entry.card || !entry.tieBreak) return '';
+  if (entry.tieBreak === 'checking')
+    return '<p class="scan-tiebreak-readout" role="status">Checking card number and set symbol…</p>';
+  const r = entry.tieBreak;
+  if (!r.number && !r.symbolSet)
+    return '<p class="scan-tiebreak-readout" role="status">Couldn’t read the card number or set symbol — check the printing before adding.</p>';
+  const symbol = r.symbolSet
+    ? `Set symbol: ${r.symbolUrl ? `<img src="${esc(r.symbolUrl)}" alt=""> ` : ''}${esc(r.symbolSet)}`
+    : 'Set symbol: couldn’t read';
+  const number = r.number ? `Read number: ${esc(r.number)}` : 'Card number: couldn’t read';
+  return `<p class="scan-tiebreak-readout" role="status">${number} · ${symbol}</p>`;
 }
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
@@ -1601,6 +1632,7 @@ async function identifyScanEntry(entry) {
   // condition/Add-all flow untouched.
   if (!entry.photoUrl || entry.identifying || !scanMatcherReady()) return;
   entry.identifying = true;
+  entry.tieBreak = null;
   try {
     const img = window.ScanMatch && ScanMatch.loadPhotoImage
       ? await ScanMatch.loadPhotoImage(entry.photoUrl)
@@ -1743,7 +1775,8 @@ function renderScanSheet(entry) {
         value="${entry.card ? esc(entry.card.name) : ''}" aria-label="Search catalogue by card name">
       <button type="button" class="primary" data-action="scan-search">Search</button>
     </div>
-    <div id="scanResults">${scanResultsHtml(entry, state.scanResults)}</div>`;
+    <div id="scanResults">${scanResultsHtml(entry, state.scanResults)}</div>
+    ${scanTieBreakReadoutHtml(entry)}`;
   $('scanNone').hidden = !(state.scanResults.length || candidates.length);
   const input = $('scanSearchInput');
   input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); runScanSearch(); } });
@@ -3092,6 +3125,7 @@ async function onActionClick(e) {
         || (entry && (entry.candidates || []).find((c) => c.product_id === id));
       if (entry && card) {
         entry.card = card;
+        entry.tieBreak = null;
         renderScanSheet(entry);
         renderScanAlbum();
         $('scanMatchStatus').textContent = `Identified as ${card.name} — check set, number and finish against your card.`;

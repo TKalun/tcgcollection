@@ -1573,6 +1573,8 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
   background:var(--surface-2); border:1px solid var(--green);
   color:var(--green); font-size:12px; font-weight:700; white-space:nowrap}
 .scan-none{color:var(--muted); font-size:14px; margin:14px 0 0}
+.scan-tiebreak-readout{color:var(--muted); font-size:13px; margin:14px 0 0}
+.scan-tiebreak-readout img{height:18px; width:auto; vertical-align:-4px}
 .scan-none a{color:var(--gold-text); font-weight:600}
 /* Flex layouts above would otherwise override the hidden attribute. */
 .scan-placeholder[hidden],.scan-none[hidden],

@@ -1178,3 +1178,24 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   not used (failed an execution-risk check; not loaded).
 - Tests 156/156 (new test/scan-ocr.test.js). Cache-bust
   `?v=2026-12-19a`. Info attribution for Tesseract.js added.
+
+### Scanner readout footer (2026-12-19 night MST)
+- Thomas: fail message if scanner can't read symbol/number, refined
+  to "show the symbol and number at the bottom". Matches sheet now
+  ends with a muted readout line after the tie-breaker finishes:
+  "Checking card number and set symbol…" while it runs, then
+  "Read number: 025/165 · Set symbol: [symbol img] Temporal Forces",
+  per-half "couldn't read" when only one half resolves, or
+  "Couldn't read the card number or set symbol — check the printing
+  before adding." when neither does.
+- Truthfulness rules (ScanOcr.tieBreakReadout, pure + tested): a
+  unique candidate-matching number read shows that candidate's
+  printed number (even if several candidates share it); a
+  non-matching slash token shows only if read at least twice;
+  conflicting exact reads of different numbers count as unread.
+  Symbol shows only at the promotion threshold (>=0.78, margin
+  >=0.10 over a different-set candidate) and never contradicting a
+  number read. A tie-breaker error reports couldn't-read.
+- Enhanced path only (hash fallback / manual search show nothing);
+  cleared on Use-this re-pick and on fresh identify. Cache-bust
+  ?v=2026-12-19b. Tests 159/159.
