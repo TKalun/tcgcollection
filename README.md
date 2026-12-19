@@ -1512,3 +1512,19 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   web + app indexes from corrected catalogue images before relying
   on matching for those cards (56 now have no catalogue image and
   would drop out of a rebuild unless another image source is used).
+
+### Scanner indexes rebuilt from corrected images (2026-12-19)
+- Rebuilt web hash + embed indexes and Android bundled index from the
+  corrected catalogue (global-unique fallback removed). Coverage
+  28,153 -> 28,095 cards: 56 now-imageless cards drop out, plus
+  Okidogi 111/167 (551683) and Umbreon 059 Cosmos Holo (654638)
+  whose TCGplayer CDN images 403. 1,938 images downloaded/re-embedded
+  (1,832 corrected + 106 other changed/new URLs vs cache).
+- Hash index v2-2026-12-19-e50bd4ab (1,685,716 B) uploaded to
+  SCAN_INDEX KV index+manifest, sha256 verified in assembly.
+- Embed index v1-2026-12-19-c08fb533 (7,417,096 B), gzip+base64
+  static parts 9,019,736 B; Worker manifest version/bytes updated.
+- Verified: McDonald's Pikachu 110410/152685 self-match top-1 from
+  correct TCGplayer images; Absol top-1 clean/sleeve/toploader
+  0.947/0.941/0.949, Pikachu Celebrations top-1 0.861/0.824/0.820
+  (offline replica, unchanged/improved).

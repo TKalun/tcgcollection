@@ -672,12 +672,12 @@ async function scanEmbedManifest(env) {
     });
   }
   return json({
-    version: "v1-2026-12-19-c890dc17",
-    totalBytes: 6485787 + 17555737 + 9043149,
+    version: "v1-2026-12-19-c08fb533",
+    totalBytes: 6485787 + 17555737 + 9019736,
     files: {
       detector: { url: "https://cdn.opencollect.app/models/detector-v9-card-backs/48acfe6660c9/detector.onnx", bytes: 6485787 },
       embedder: { url: "https://cdn.opencollect.app/models/embed_v1_best/5850b4b539b9/embedder_web.onnx", bytes: 17555737 },
-      index: { url: "/scan-embed-index.b64.part00", bytes: 9043149, encoding: "gzip-base64",
+      index: { url: "/scan-embed-index.b64.part00", bytes: 9019736, encoding: "gzip-base64",
         parts: [0, 1, 2, 3, 4, 5].map((i) => `/scan-embed-index.b64.part0${i}`) },
     },
   });
