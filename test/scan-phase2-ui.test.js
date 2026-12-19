@@ -108,7 +108,7 @@ test("scan-embed: built-in manifest without KV; missing KV file is 503", async (
 /* ---------- Scan page auto-download panel ---------- */
 test("UI: auto-download panel copy, progress bar, no download button/cancel", () => {
   assert.match(html, /id="scanEmbedPanel"/);
-  assert.match(html, /Enhanced scanner \(beta\) — downloads automatically once \(~46–61 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
+  assert.match(html, /Enhanced scanner \(beta\) — downloads automatically once \(~48 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
   // Thomas 2026-12-18: auto download — no tap-to-download gate.
   assert.doesNotMatch(html, /scanEmbedDownload/);
   assert.doesNotMatch(html, /Download enhanced scanner/);
@@ -140,7 +140,7 @@ test("Info page: opencollect Apache-2.0 + onnxruntime-web MIT, auto-download, on
   assert.match(html, /Apache License 2\.0/);
   assert.match(html, /ONNX Runtime Web/);
   assert.match(html, /MIT License/);
-  assert.match(html, /downloads automatically once after sign-in — ~46–61 MB, best on Wi-Fi — and is cached on your device/);
+  assert.match(html, /downloads automatically once after sign-in — ~48 MB, best on Wi-Fi — and is cached on your device/);
   assert.match(html, /matching still runs entirely on-device and photos are never uploaded/);
   assert.doesNotMatch(html, /optional enhanced scanner/i);
 });
@@ -153,25 +153,33 @@ test("flow: auto-downloads idle after sign-in (hash first) and on Scan open", ()
   assert.ok(setItems.every((s) => /kalun-theme|kalun-currency/.test(s)),
     setItems.join(" | "));
   // Idle prefetch after sign-in: hash index first, then enhanced.
-  assert.match(app, /const run = async \(\) => \{ await ensureScanIndex\(\); ensureScanEmbed\(\); \};/);
+  assert.match(app, /const run = async \(\) => \{ await ensureScanIndex\(\); ensureScanEmbed\(false\); \};/);
   assert.match(app, /requestIdleCallback\(run, \{ timeout: 5000 \}\)/);
   assert.match(app, /prefetchScanIndex\(\);/);
-  // Opening Scan (re)starts it — cached restore, or retry after failure.
-  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) ensureScanEmbed\(\);/);
+  // Opening Scan starts it (download if needed, then heavy start) —
+  // cached restore, or retry after failure. Idle prefetch must NOT
+  // activate: that froze mobile (2026-12-18).
+  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) ensureScanEmbed\(true\);/);
+  assert.doesNotMatch(app, /ensureScanEmbed\(\);/);
   assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); \}/);
 });
 
 test("flow: browser data saver pauses the auto-download with a quiet note", () => {
   assert.match(app, /navigator\.connection && navigator\.connection\.saveData/);
-  assert.match(app, /if \(scanEmbedDataSaverOn\(\)\) \{\s*\n\s*state\.scanEmbed\.status = 'paused';/);
-  assert.match(app, /data saver is on, so the ~46–61 MB download is waiting/);
+  assert.match(app, /if \(scanEmbedDataSaverOn\(\) && !state\.scanEmbed\.downloaded\) \{\s*\n\s*state\.scanEmbed\.status = 'paused';/);
+  assert.match(app, /data saver is on, so the ~48 MB download is waiting/);
   assert.match(app, /turn data saver off and reopen Scan/);
 });
 
 test("flow: download fetches manifest, single-flight, progress + ready/error states", () => {
   assert.match(app, /if \(state\.scanEmbedPromise\) return state\.scanEmbedPromise;/);
-  assert.match(app, /const manifest = await apiGet\('\/api\/scan-embed\/manifest'\)/);
+  assert.match(app, /await apiGet\('\/api\/scan-embed\/manifest'\)/);
+  // Download phase first; heavy start (init) only when Scan wants it.
   assert.match(app, /await ScanEmbed\.ensureDownloaded\(manifest, onScanEmbedProgress\)/);
+  assert.match(app, /state\.scanEmbed\.status = 'downloaded';/);
+  assert.match(app, /if \(!wantStart\) return; \/\/ downloaded; starts when Scan opens/);
+  assert.match(app, /await ScanEmbed\.init\(manifest, onScanEmbedProgress\)/);
+  assert.match(app, /Preparing enhanced scanner… standard scanner still works meanwhile/);
   assert.match(app, /manifest\.totalBytes/);
   assert.match(app, /Downloading… \$\{Math\.round\(se\.got \/ 1048576\)\} of/);
   assert.match(app, /standard scanner still works meanwhile/);
@@ -213,4 +221,29 @@ test("identify: candidates only — never auto-add, condition/Add-all unchanged"
   assert.match(app, /scanResultsHtml\(entry, candidates, true\)/);
   assert.match(app, /card: null, condition: 'NM', candidates: null/);
   assert.match(html, /data-scan-condition="NM"/);
+});
+
+test("freeze regression: download/start split, WASM only, chunked decode, throttled progress", () => {
+  const embed = readFileSync(new URL("public/scan-embed.js", root), "utf8");
+  // No WebGPU bundle/session, no synchronous atob loop over the index.
+  assert.doesNotMatch(embed, /ort\.webgpu|executionProviders: \["webgpu"/);
+  assert.doesNotMatch(embed, /atob\(/);
+  assert.match(embed, /ort\.wasm\.min\.js/);
+  assert.match(embed, /executionProviders: \["wasm"\]/);
+  // ensureDownloaded is download-only: no session creation inside it.
+  const dl = embed.slice(embed.indexOf("function ensureDownloaded"),
+    embed.indexOf("function readFileBuffer"));
+  assert.doesNotMatch(dl, /createSession|loadOrt|parseEmbedIndex|decodeBase64Chunked/);
+  // Sequential downloads, streamed to cache as Blob (no concat/slice copies).
+  assert.doesNotMatch(embed, /Promise\.all\(\[\s*\n?\s*fetchCached|buf\.slice\(0\)/);
+  assert.match(embed, /new Blob\(chunks\)/);
+  // Progress throttled both sides; panel DOM skipped off the Scan page.
+  assert.match(embed, /now - lastEmit < 200/);
+  assert.match(app, /now - scanEmbedProgressRenderedAt < 250/);
+  assert.match(app, /if \(document\.body\.dataset\.page !== 'scan'\) return;/);
+  assert.match(app, /first\.overallLoaded/);
+  // Decoded index cached so later Scan opens skip base64+gzip;
+  // partial/corrupt cache evicted and re-downloaded once.
+  assert.match(embed, /decodedIndexKey/);
+  assert.match(embed, /size .* != expected/);
 });

@@ -30,10 +30,13 @@ const state = {
   scanIndex: { status: 'unknown', index: null, manifest: null, error: null },
   scanIndexPromise: null, // single-flight auto-download; null when idle
   // Enhanced scanner (Phase 2, auto-download): idle = not started yet,
-  // downloading, ready (ScanEmbed.isReady()), paused (browser data
-  // saver on), error (hash fallback; retried next Scan open).
-  scanEmbed: { status: 'idle', manifest: null, error: null, got: 0, total: 0 },
-  scanEmbedPromise: null, // single-flight download; null when idle
+  // downloading (background, any page), downloaded (on device; heavy
+  // start deferred until Scan opens), preparing (starting, Scan page),
+  // ready (ScanEmbed.isReady()), paused (browser data saver on),
+  // error (hash fallback; retried next Scan open).
+  scanEmbed: { status: 'idle', manifest: null, error: null, got: 0, total: 0, downloaded: false },
+  scanEmbedPromise: null, // single-flight download/start; null when idle
+  scanEmbedActivateWanted: false, // Scan opened while downloading
   detail: null,         // {data, portfolioId}
   detailSeq: 0,         // invalidates stale detail fetches on close/reopen
   qtySheet: null,       // {portfolioId, productId, card, source}
@@ -1267,9 +1270,10 @@ function scanIndexBar() {
   }
 }
 function ensureScanIndex() {
-  // Opening Scan also (re)starts the enhanced scanner auto-download:
-  // cached files restore silently, a previous failure retries here.
-  if (document.body.dataset.page === 'scan') ensureScanEmbed();
+  // Opening Scan also starts the enhanced scanner (download if needed,
+  // then the heavy model start — deferred until here so other pages
+  // never pay for it); a previous failure retries here.
+  if (document.body.dataset.page === 'scan') ensureScanEmbed(true);
   if (!window.ScanMatch || !state.user) return Promise.resolve();
   if (state.scanIndex.status === 'ready') { scanIndexBar(); return Promise.resolve(); }
   if (state.scanIndexPromise) return state.scanIndexPromise;
@@ -1310,30 +1314,34 @@ function ensureScanIndex() {
   return state.scanIndexPromise;
 }
 function prefetchScanIndex() {
-  // Least-intrusive warm-up: idle time after sign-in, so Scan is usually
-  // ready before it's opened. The small hash index goes first (instant
-  // fallback), then the enhanced scanner auto-downloads behind it.
-  // Failure is silent here; opening Scan retries.
-  const run = async () => { await ensureScanIndex(); ensureScanEmbed(); };
+  // Least-intrusive warm-up: idle time after sign-in. The small hash
+  // index goes first (instant fallback), then the enhanced scanner
+  // DOWNLOADS behind it — download only, streamed to on-device cache.
+  // The heavy start (runtime + models + index decode) waits until
+  // Scan opens; running it here froze the site on mobile
+  // (2026-12-18). Failure is silent here; opening Scan retries.
+  const run = async () => { await ensureScanIndex(); ensureScanEmbed(false); };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 1500);
 }
 
 /* Enhanced scanner (Phase 2, SCANNER_PHASE2.md): auto-downloads, like
    the hash scanner — Thomas asked for no Download button (2026-12-18).
-   Trigger: idle after sign-in (behind the hash index, see
-   prefetchScanIndex) and again whenever Scan opens, so a failed
-   download retries on the next Scan visit. Cached/current files
-   restore silently from scan-embed.js's on-device cache; only a
-   missing/evicted/newer bundle actually transfers (~46-61 MB).
+   Two phases after the mobile freeze that evening: (1) download —
+   idle after sign-in (behind the hash index) and on Scan open;
+   sequential, streamed to cache, nothing executed or decoded, so
+   other pages stay responsive. (2) start — only when Scan opens:
+   runtime + model sessions + index decode, chunked/yielded in
+   scan-embed.js. Cached files restore silently; only a
+   missing/evicted/newer bundle actually transfers (~48 MB).
    One exception: if the browser's data saver is explicitly on
    (navigator.connection.saveData) the download pauses with a quiet
    note instead of spending metered data against that setting;
    turning it off and reopening Scan starts it. The Phase 1 hash
    scanner stays the instant default/fallback throughout: while
-   downloading, on error, and when an enhanced match looks weak.
-   There is no cancel — the ScanEmbed API has no abort, so the panel
-   says the standard scanner keeps working meanwhile. */
+   downloading/preparing, on error, and on a weak enhanced match.
+   There is no cancel, so the panel says the standard scanner keeps
+   working meanwhile. */
 // Prototype: correct matches ~0.76 similarity, wrong ones usually
 // 0.42-0.53 — below this the hash result is shown instead.
 const SCAN_EMBED_MIN_SIMILARITY = 0.55;
@@ -1351,19 +1359,28 @@ function scanMatcherReady() {
 function renderScanEmbedPanel() {
   const panel = $('scanEmbedPanel');
   if (!panel) return;
+  // Panel lives on the Scan page; while downloading in the background
+  // on other pages, skip DOM writes entirely (state is rendered when
+  // Scan opens). Progress renders are throttled in onScanEmbedProgress.
+  if (document.body.dataset.page !== 'scan') return;
   const se = state.scanEmbed;
-  if (se.status !== 'downloading' && scanEmbedReady()) se.status = 'ready';
+  if (se.status !== 'downloading' && se.status !== 'preparing' && scanEmbedReady()) se.status = 'ready';
   const ready = se.status === 'ready';
-  const downloading = se.status === 'downloading';
+  const busy = se.status === 'downloading' || se.status === 'preparing';
   panel.classList.toggle('ready', ready);
   $('scanEmbedTitle').hidden = ready;
   $('scanEmbedNote').hidden = ready;
-  $('scanEmbedProgress').hidden = !downloading;
+  $('scanEmbedProgress').hidden = !busy;
   const status = $('scanEmbedStatus');
   status.classList.toggle('error', se.status === 'error');
   if (ready) {
     status.textContent = 'Enhanced scanner ready';
-  } else if (downloading) {
+  } else if (se.status === 'preparing') {
+    $('scanEmbedProgressBar').removeAttribute('value'); // indeterminate
+    $('scanEmbedProgressText').textContent =
+      'Preparing enhanced scanner… standard scanner still works meanwhile.';
+    status.textContent = '';
+  } else if (busy) {
     const bar = $('scanEmbedProgressBar');
     if (se.total > 0) bar.value = Math.min(100, Math.round(100 * se.got / se.total));
     else bar.removeAttribute('value'); // indeterminate until sizes known
@@ -1371,23 +1388,25 @@ function renderScanEmbedPanel() {
       ? `Downloading… ${Math.round(se.got / 1048576)} of ${Math.round(se.total / 1048576)} MB (${Math.min(100, Math.round(100 * se.got / se.total))}%) — standard scanner still works meanwhile.`
       : 'Downloading enhanced scanner… standard scanner still works meanwhile.';
     status.textContent = '';
+  } else if (se.status === 'downloaded') {
+    status.textContent = 'Enhanced scanner downloaded — it starts when you open Scan. The standard scanner still works meanwhile.';
   } else if (se.status === 'paused') {
-    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~46–61 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
+    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~48 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
   } else if (se.status === 'error') {
     status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. It retries automatically next time you open Scan (Wi-Fi is best).';
   } else {
     status.textContent = 'Preparing enhanced scanner…';
   }
 }
+let scanEmbedProgressRenderedAt = 0;
 function onScanEmbedProgress(...args) {
-  // Accept (got, total), ({loaded|got, total|totalBytes}),
-  // ({fraction|percent}) or a bare fraction/byte count — the panel only
-  // needs a bar and an MB readout, not an exact contract.
+  // scan-embed.js reports overall byte counts across all files
+  // ({overallLoaded, overallTotal}); older per-file shapes still work.
   const se = state.scanEmbed;
   const first = args[0];
   if (first && typeof first === 'object') {
-    const got = first.loaded ?? first.got ?? first.downloaded ?? first.bytes;
-    const total = first.total ?? first.totalBytes;
+    const got = first.overallLoaded ?? first.loaded ?? first.got ?? first.downloaded ?? first.bytes;
+    const total = first.overallTotal ?? first.total ?? first.totalBytes;
     if (Number.isFinite(total) && total > 0) se.total = total;
     if (Number.isFinite(got)) se.got = got;
     else if (Number.isFinite(first.fraction)) se.got = first.fraction * (se.total || 0);
@@ -1397,9 +1416,18 @@ function onScanEmbedProgress(...args) {
     else if (first <= 1) se.got = first * (se.total || 0);
     else se.got = first;
   }
+  // Throttle DOM updates: at most ~4/second, plus the final 100%.
+  const now = Date.now();
+  const complete = se.total > 0 && se.got >= se.total;
+  if (!complete && now - scanEmbedProgressRenderedAt < 250) return;
+  scanEmbedProgressRenderedAt = now;
   renderScanEmbedPanel();
 }
-function ensureScanEmbed() {
+function ensureScanEmbed(activate) {
+  // activate=false: background download only (idle after sign-in).
+  // activate=true: Scan is open — download if needed, then start the
+  // enhanced scanner (the heavy part, deferred until here).
+  if (activate) state.scanEmbedActivateWanted = true;
   renderScanEmbedPanel();
   if (!state.user) return Promise.resolve();
   if (state.scanEmbedPromise) return state.scanEmbedPromise;
@@ -1408,29 +1436,55 @@ function ensureScanEmbed() {
     renderScanEmbedPanel();
     return Promise.resolve();
   }
-  if (scanEmbedDataSaverOn()) {
+  if (!activate && state.scanEmbed.downloaded) {
+    if (state.scanEmbed.status !== 'ready') state.scanEmbed.status = 'downloaded';
+    renderScanEmbedPanel();
+    return Promise.resolve();
+  }
+  // Data saver pauses the download; an already-downloaded scanner
+  // still starts on Scan open (no big transfer left to protect).
+  if (scanEmbedDataSaverOn() && !state.scanEmbed.downloaded) {
     state.scanEmbed.status = 'paused';
     renderScanEmbedPanel();
     return Promise.resolve();
   }
-  state.scanEmbed = { status: 'downloading', manifest: state.scanEmbed.manifest,
-    error: null, got: 0, total: 0 };
+  const wasDownloaded = state.scanEmbed.downloaded;
+  state.scanEmbed = { status: wasDownloaded ? 'preparing' : 'downloading',
+    manifest: state.scanEmbed.manifest, error: null,
+    got: wasDownloaded ? state.scanEmbed.total : 0,
+    total: state.scanEmbed.total, downloaded: wasDownloaded };
   renderScanEmbedPanel();
   state.scanEmbedPromise = (async () => {
     try {
-      if (!window.ScanEmbed || !ScanEmbed.ensureDownloaded)
+      if (!window.ScanEmbed || !ScanEmbed.ensureDownloaded || !ScanEmbed.init)
         throw new Error('enhanced scanner module unavailable');
-      const manifest = await apiGet('/api/scan-embed/manifest');
+      const manifest = state.scanEmbed.manifest
+        || await apiGet('/api/scan-embed/manifest');
       state.scanEmbed.manifest = manifest;
-      state.scanEmbed.total = manifest.totalBytes
-        || Object.values(manifest.files || {}).reduce((s, f) => s + (f.bytes || 0), 0);
+      state.scanEmbed.total = (manifest.totalBytes
+        || Object.values(manifest.files || {}).reduce((s, f) => s + (f.bytes || 0), 0))
+        + (ScanEmbed.ORT_RUNTIME_BYTES || 0);
+      if (state.scanEmbed.downloaded) state.scanEmbed.got = state.scanEmbed.total;
       renderScanEmbedPanel();
-      await ScanEmbed.ensureDownloaded(manifest, onScanEmbedProgress);
+      if (!state.scanEmbed.downloaded) {
+        const result = await ScanEmbed.ensureDownloaded(manifest, onScanEmbedProgress);
+        // deferred = no on-device cache; start phase fetches directly.
+        state.scanEmbed.downloaded = Boolean(result && result.downloaded);
+        state.scanEmbed.status = 'downloaded';
+        renderScanEmbedPanel();
+      }
+      const wantStart = activate || state.scanEmbedActivateWanted
+        || document.body.dataset.page === 'scan';
+      if (!wantStart) return; // downloaded; starts when Scan opens
+      state.scanEmbed.status = 'preparing';
+      renderScanEmbedPanel();
+      await ScanEmbed.init(manifest, onScanEmbedProgress);
       if (!scanEmbedReady())
         throw new Error('download finished but enhanced scanner did not start');
+      state.scanEmbed.downloaded = true;
       state.scanEmbed.status = 'ready';
       renderScanEmbedPanel();
-      // Photos queued while downloading match now (enhanced primary).
+      // Photos queued while downloading/preparing match now.
       for (const e of state.scan) {
         e.waitingForIndex = false;
         if (!e.card && !e.candidates) identifyScanEntry(e);
@@ -1443,6 +1497,7 @@ function ensureScanEmbed() {
       renderScanAlbum();
     } finally {
       state.scanEmbedPromise = null;
+      state.scanEmbedActivateWanted = false;
     }
   })();
   return state.scanEmbedPromise;

@@ -198,3 +198,22 @@ test("runtime guards: identify before init rejects, isReady false", async () => 
   assert.equal(SE.isReady(), false);
   await assert.rejects(() => SE.identify({}), /not initialised/);
 });
+
+test("chunked base64 decode: exact vs Buffer, whitespace/padding, yields", async () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (const n of [0, 1, 2, 3, 100, 100000]) {
+    const raw = Buffer.from(Array.from({ length: n }, () => Math.floor(rnd() * 256)));
+    const b64 = raw.toString("base64").replace(/(.{64})/g, "$1\n");
+    const out = await SE.decodeBase64Chunked(new TextEncoder().encode(b64));
+    assert.deepEqual(Buffer.from(out), raw, `n=${n}`);
+  }
+  // A multi-MB decode must let timers run between slices (no freeze).
+  const raw = Buffer.alloc(3 * 1024 * 1024, 0x61);
+  const b64 = new TextEncoder().encode(raw.toString("base64"));
+  let timerFired = false;
+  setTimeout(() => { timerFired = true; }, 0);
+  const out = await SE.decodeBase64Chunked(b64);
+  assert.equal(out.length, raw.length);
+  assert.equal(timerFired, true);
+});

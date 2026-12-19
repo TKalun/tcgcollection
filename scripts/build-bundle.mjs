@@ -34,6 +34,7 @@ const assets = {
   "/app.js": ["text/javascript; charset=utf-8", await read("public/app.js")],
   "/showcase-slice.js": ["text/javascript; charset=utf-8", await read("public/showcase-slice.js")],
   "/scan-match.js": ["text/javascript; charset=utf-8", await read("public/scan-match.js")],
+  "/scan-embed.js": ["text/javascript; charset=utf-8", await read("public/scan-embed.js")],
   "/styles.css": ["text/css; charset=utf-8", await read("public/styles.css")],
 };
 
