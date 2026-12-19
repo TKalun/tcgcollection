@@ -1249,3 +1249,16 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   reports a check that actually happened; a symbol-step failure
   preserves the number result. Truthfulness rules unchanged.
   Cache-bust ?v=2026-12-19e. Tests 162/162. No D1 writes.
+
+### Card detail: name under image, Market under graph (2026-12-19)
+- Thomas: move set name / card name / number under the card image;
+  move Market price + finish chips under the price-history graph,
+  before the current-portfolio section. Rarity + variant chips stay
+  with the number under the image. Order is now image -> set ->
+  name -> #number/rarity/variant -> Price history -> Market/finish
+  chips (new detailMarketHtml) -> current portfolio -> graded
+  (first-green badge with graded). Skeleton mirrors it (image
+  first, known number/rarity chips, no Market chip); image wrap
+  top margin clears the Close pill (30px desktop / 48px phone).
+  Insight variant same order minus portfolio section.
+  Cache-bust ?v=2026-12-19f. No D1 writes.
