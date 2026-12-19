@@ -1199,3 +1199,29 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
 - Enhanced path only (hash fallback / manual search show nothing);
   cleared on Use-this re-pick and on fresh identify. Cache-bust
   ?v=2026-12-19b. Tests 159/159.
+
+### Scanner reader real-photo fix: Absol 063/094 (2026-12-19 night MST)
+- Thomas's unsleeved Absol (Phantasmal Flames 063/094) photo read
+  neither number nor symbol. Reproduced locally with the real
+  pipeline (manual-corner warp 700x980 + Tesseract.js 6.0.1,
+  best_int, site params): all 4 zones x normal/inverted read
+  nothing/garbage. Root causes: (1) zones spanned illustrator line
+  + number line + silver border/copyright under single-line PSM,
+  and text touched the crop edge — no padding; (2) Mega-era cards
+  print a text set code ("PFL EN" box), no symbol icon to match;
+  (3) modern-era zone ordering regex missed "ME02:" set names.
+- Fix: tight number-line zones (y .940-.982) tried first on the era
+  side, normal+inverted interleaved per zone, 24px white padding
+  in zoneCanvas (decisive in grid search: padded tight inverted
+  zone reads "UPY963/094" -> unique score-2 number promotion;
+  unpadded read nothing). Set-code matching: candidate API now
+  returns `set_code` (sets.abbreviation, PFL verified in catalogue
+  data); exact OCR token (PFL or PFLEN) uniquely matching one
+  candidate promotes with "Set code match PFL" badge and footer
+  "Set code: PFL (ME02: Phantasmal Flames)". Fuzzy box reads
+  (PFL -> QUAL on this photo, best partial "PF") are not trusted —
+  on this photo the number carries it and the footer truthfully
+  shows number read + set symbol/code couldn't read.
+- Regression fixture test/fixtures/absol-063-094-bottom.png.b64
+  (bottom-left crop of straightened card, base64 text for snapshot
+  pushes). Tests 161/161. Cache-bust ?v=2026-12-19c. No D1 writes.
