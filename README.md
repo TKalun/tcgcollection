@@ -1484,3 +1484,31 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   via .portfolio-graph-chart, Scan column centered by design.
   Info was the only left-hugging column.
 - Cache-bust ?v=2026-12-19u. Tests 194/194. No D1 writes.
+
+### Catalogue wrong-image fix: global-unique fallback removed (2026-12-19)
+- Thomas spotted McDonald's Promos 2014/2017 Pikachu 005/012 showing
+  the Celebrations Pikachu 005/025 image. Root cause: ingest's global
+  name+number image fallback normalized both numbers to "5", TCGdex has
+  no image for either McDonald's printing, and Celebrations was the
+  unique Pikachu #5 with an image, so it was assigned to both.
+  Collector numbers repeat across sets, so the fallback is removed:
+  TCGdex image from the card's own joined set -> TCGplayer product
+  image (correct by productId) -> placeholder. Regression test
+  test/image-fallback.test.js. Info wording already described this
+  order, no change needed.
+- Offline audit on the Dec 18 cache: 1,888 cards changed image/source
+  (1,832 TCGdex -> TCGplayer, 56 TCGdex -> no image/placeholder);
+  singles with image 28,097/28,848 (97.4%). Largest groups: Prize
+  Pack Series 741, Deck Exclusives 259, Miscellaneous 222, Jumbo 198.
+  Many old global images were same-art reprints; new images are the
+  correct product's own TCGplayer image, usually lower resolution.
+- Applied to staging D1 `kalun-tcg`: 1,888 rows updated in 3 batches,
+  exactly 1,888 rows_written (usage before: 88,053/100,000 for the
+  UTC day; tonight's sync is after the 17:00 BC reset). Verified
+  110410/152685 now serve their own TCGplayer product images.
+- Scanner impact: all 1,888 affected cards are in the 28,153-card
+  web hash/embed indexes and the Android app index, embedded from
+  the old (other-printing) images. Indexes NOT rebuilt here; rebuild
+  web + app indexes from corrected catalogue images before relying
+  on matching for those cards (56 now have no catalogue image and
+  would drop out of a rebuild unless another image source is used).

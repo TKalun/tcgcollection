@@ -324,18 +324,12 @@ async function probeUrls(urls) {
   }
   console.log(`asset probes: ${Object.keys(probes).length} cached, ${todo.length} new`);
 }
-// Global (name+number) image fallback for reprint groups (Trick or Trade,
-// Prize Pack, Trainer Gallery subsets...): only when exactly one TCGdex card
-// with an image matches, so art is never guessed between printings.
-const dexGlobalImage = new Map();
-for (const dex of dexById.values()) {
-  for (const c of dex.cards || []) {
-    if (!c.image) continue;
-    const k = `${normNumber(c.localId)}|${normKey(c.name)}`;
-    if (!dexGlobalImage.has(k)) dexGlobalImage.set(k, new Set());
-    dexGlobalImage.get(k).add(`${c.image}/low.webp`);
-  }
-}
+// No global name+number image fallback: collector numbers repeat across
+// sets (e.g. Pikachu 005/012 in McDonald's 2014 and 2017 vs Celebrations
+// 005/025, all normalizing to "5"), so a unique name+number hit in another
+// set can still be the wrong printing. Cards without a TCGdex image from
+// their own joined set fall through to the TCGplayer product image, which
+// is correct by productId, then to the placeholder.
 
 // --- Build catalogue rows ----------------------------------------------------
 const report = {
@@ -471,10 +465,6 @@ for (let gi = 0; gi < groupData.length; gi++) {
       if (match?.image) { dexImage = `${match.image}/low.webp`; imageMethod = "set"; }
       else if (match && dexImagePatternOk(dex)) {
         dexImage = dexAssetBase(dex).card(match.localId); imageMethod = "set-pattern";
-      } else {
-        const global = dexGlobalImage.get(
-          `${normNumber(ext.Number)}|${normKey(baseCardName(p.name))}`);
-        if (global?.size === 1) { dexImage = [...global][0]; imageMethod = "global-unique"; }
       }
     }
     // Fallback order TCGdex -> TCGplayer -> NULL placeholder. Sealed/other
