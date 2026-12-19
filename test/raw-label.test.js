@@ -16,7 +16,7 @@ test("card NM price surfaces say Raw", () => {
   assert.equal((html.match(/Min raw \(USD\)/g) || []).length, 2);
   assert.equal((html.match(/Max raw \(USD\)/g) || []).length, 2);
   assert.match(app, /'Raw USD'/); // CSV export header
-  assert.match(html, /Raw prices are Near Mint/); // Info
+  assert.match(html, /Raw<\/strong> is the Near Mint price/); // Info
   assert.equal((html.match(/% of Raw">/g) || []).length, 5); // condition aria
 });
 

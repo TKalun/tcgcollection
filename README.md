@@ -1413,3 +1413,18 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   confirm. Nothing is added until you confirm every scan.") and
   its .scan-note CSS. Readout footer kept. Cache-bust
   ?v=2026-12-19q. No D1 writes.
+
+### Info page refreshed for recent changes (2026-12-19)
+- Thomas standing instruction: update Info whenever necessary.
+  Reviewed Info against current site and updated: import preview/
+  undo + Pokemon-only/graded/sealed reporting; Explore order-free
+  search, infinite scroll, All-sets-to-top, Progress/Set Value
+  definition; Scan camera auto-open/cancel, resolution ladder,
+  sharpest-frame burst, whole-row choose, finish hint + selector,
+  separate number and symbol/code readout; Insight five stats;
+  Market corrected to singles $5+ index/breadth/movers/hottest-
+  coldest (no sealed claim); Raw (default finish) naming, other
+  finish chips, default-finish-only price history; graded dated
+  Dec 8-9 2026 snapshot; scanner download/credits consolidated
+  (TCGCSV/CardCorpus/opencollect/ONNX/Tesseract credits kept).
+  No beta/sample wording. Cache-bust ?v=2026-12-19r. No D1 writes.

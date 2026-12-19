@@ -156,8 +156,9 @@ test("Info page: opencollect Apache-2.0 + onnxruntime-web MIT, auto-download, on
   assert.match(html, /Apache License 2\.0/);
   assert.match(html, /ONNX Runtime Web/);
   assert.match(html, /MIT License/);
-  assert.match(html, /downloads automatically once after sign-in — ~55 MB including the card-number reader, best on Wi-Fi — and is cached on your device/);
-  assert.match(html, /matching still runs entirely on-device and photos are never uploaded/);
+  assert.match(html, /enhanced scanner \(~55 MB including the card-number reader, best on Wi-Fi/);
+  assert.match(html, /Matching runs entirely on-device/);
+  assert.match(html, /Scan photos stay on your device and are not uploaded anywhere/);
   assert.doesNotMatch(html, /optional enhanced scanner/i);
 });
 
