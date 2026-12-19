@@ -1273,3 +1273,25 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Market Index, Market Movers/movers, Market breadth/history and
   portfolio-comparison Market Value keep their names; internal
   market_* names unchanged. Cache-bust ?v=2026-12-19g. No D1 writes.
+
+### Scanner reader: detector-warp gap fix (2026-12-19)
+- Thomas rescanned Absol 063/094 (same photo) on phone AND desktop:
+  both number and symbol/code lines couldn't read, though the local
+  manual-corner warp read 063/094. Reproduced the app path exactly
+  (detector quad -> 700x980 warp -> zones -> Tesseract): quad is good
+  (score 0.97), no intake downscale (1536x2048 under the 2048 cap),
+  served scan-ocr.js matched local. The tight zone at scale 2 read
+  "4 0P063/004" — bold 9 misread as 0 on the slightly softer
+  detector warp — scoring 0 against 063/094.
+- Fix, three layers: (1) zone canvas upscale 2x -> 3x (same zone
+  then reads "0P563/094"); (2) candidate-guided one-digit near-miss
+  scoring (slash token, same part lengths, exactly one digit
+  different, other part exact = score 2; unique-winner rule still
+  guards promotion); (3) dedicated modern set-code box crop tried
+  first for candidates with set_code (reads "PFL" exactly on this
+  photo; exact-token trust unchanged).
+- Verified by simulating the exact app path on the detector warp:
+  texts include "PFL" and "4 0P563/094", promoted with badge
+  "Number match 063/094 · Set code match PFL", readout number +
+  set code both shown. Tests 166/166. Cache-bust ?v=2026-12-19h.
+  No D1 writes.

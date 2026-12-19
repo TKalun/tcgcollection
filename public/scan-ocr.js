@@ -68,9 +68,33 @@
     return s.replace(/[OQD]/g, "0").replace(/[IL|]/g, "1")
       .replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2");
   }
+  /* One-digit near miss, candidate-guided only: a slash token whose
+     digit parts have the same lengths as the candidate's and differ
+     in exactly one digit, with the other part exact (real photo:
+     bold white-on-dark "063/094" read as "063/004" — 9 -> 0). Score
+     2 like other fuzzy evidence, so rerank's unique-winner rule
+     still guards it: if two candidates are each one digit away,
+     neither promotes. */
+  function nearMissNumber(candidateNumber, tok) {
+    var cand = normalizeNumber(candidateNumber).split("/");
+    var read = digitFold(normalizeNumber(tok)).split("/");
+    if (cand.length !== 2 || read.length !== 2) return false;
+    var diffs = 0, exactParts = 0;
+    for (var p = 0; p < 2; p++) {
+      var c = cand[p].replace(/^[A-Z]+/, ""), r = read[p].replace(/^[A-Z]+/, "");
+      if (!/^\d+$/.test(c) || !/^\d+$/.test(r) || c.length !== r.length)
+        return false;
+      var partDiffs = 0;
+      for (var i = 0; i < c.length; i++) if (c[i] !== r[i]) partDiffs++;
+      if (partDiffs === 0) exactParts++;
+      diffs += partDiffs;
+    }
+    return diffs === 1 && exactParts === 1;
+  }
   /* Score one candidate number against OCR texts.
      3 = exact canonical token, 2 = token contains it (or digit-folded
-     exact), 1 = numerator-only exact (weak), 0 = no evidence. */
+     exact, or one-digit near miss), 1 = numerator-only exact (weak),
+     0 = no evidence. */
   function scoreCandidateNumber(candidateNumber, ocrTexts) {
     var target = canonicalNumber(candidateNumber);
     if (!target) return 0;
@@ -83,6 +107,8 @@
         else if (canon.indexOf(target) !== -1 && target.indexOf("/") !== -1)
           best = Math.max(best, 2);
         else if (canonicalNumber(digitFold(tok)) === target)
+          best = Math.max(best, 2);
+        else if (nearMissNumber(candidateNumber, tok))
           best = Math.max(best, 2);
         else if (canon === numerator && numerator.length >= 2)
           best = Math.max(best, 1);
@@ -318,6 +344,18 @@
       { name: "blx", x: Math.round(w * 0.01), y: Math.round(h * 0.935), w: Math.round(w * 0.30), h: Math.round(h * 0.055) },
       { name: "brx", x: Math.round(w * 0.69), y: Math.round(h * 0.935), w: Math.round(w * 0.30), h: Math.round(h * 0.055) },
     ];
+  }
+  /* Modern (SV/Mega-era) printed set-code box: regulation mark, then
+     a small boxed code ("PFL EN") at bottom-left, number to its
+     right. A tight crop of just the box reads the code where the
+     wide number zone reads it as garbage ("QUAL"/"0P"). Fractions
+     from a real Phantasmal Flames photo; layout is standardised
+     across modern sets. Only tried when a candidate carries a
+     set_code, and only an exact token match is trusted. */
+  function setCodeZone(w, h) {
+    return { name: "code", x: Math.round(w * 0.083),
+             y: Math.round(h * 0.943), w: Math.round(w * 0.069),
+             h: Math.round(h * 0.035) };
   }
   function symbolRegions(w, h) {
     return [
@@ -557,7 +595,11 @@
   function isReady() { return runtime.ready; }
 
   function zoneCanvas(cardCanvas, zone, invert) {
-    var scale = 2;
+    /* Scale 3, not 2: at 2x the detector-warped Absol 063/094 zone
+       read "063/004" (bold 9 -> 0); the same zone at 3x reads
+       "063/094". Detector warp is slightly softer than a manual
+       corner warp, which is why the local test passed at 2x. */
+    var scale = 3;
     /* White padding is decisive: Tesseract's line finder fails when
        text touches the crop edge (real-photo regression: unpadded
        zones read nothing, padded read the number). */
@@ -604,6 +646,14 @@
       ? [zones[0], zones[2], zones[4], zones[1], zones[3], zones[5]]
       : [zones[1], zones[3], zones[5], zones[0], zones[2], zones[4]];
     var variants = [];
+    /* Set-code box first (modern candidates only): small crop, and
+       running it before the number zones means an exact number
+       early-exit cannot skip the code read. */
+    if (modern && (candidates || []).some(function (c) { return c.set_code; })) {
+      var cz = setCodeZone(cardCanvas.width, cardCanvas.height);
+      variants.push({ zone: cz, invert: true });
+      variants.push({ zone: cz, invert: false });
+    }
     zones.forEach(function (z) {
       variants.push({ zone: z, invert: false });
       variants.push({ zone: z, invert: true });
@@ -694,6 +744,7 @@
     rerankCandidates: rerankCandidates,
     tieBreakReadout: tieBreakReadout,
     numberZones: numberZones,
+    setCodeZone: setCodeZone,
     symbolRegions: symbolRegions,
     maskFromAlpha: maskFromAlpha,
     trimMask: trimMask,
