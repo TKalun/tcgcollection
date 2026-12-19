@@ -1225,3 +1225,13 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
 - Regression fixture test/fixtures/absol-063-094-bottom.png.b64
   (bottom-left crop of straightened card, base64 text for snapshot
   pushes). Tests 161/161. Cache-bust ?v=2026-12-19c. No D1 writes.
+
+### Card detail: portfolio section under price history (2026-12-19)
+- Thomas: move CURRENT PORTFOLIO / Qty / condition lines / Total
+  section under the price history graph. Extracted
+  detailPortfolioHtml(); detailHeavyHtml order is now Price
+  history -> current-portfolio section -> graded tables. Behaviour
+  unchanged (stepper, condition lines, Total); Insight detail
+  (no portfolio) renders empty section as before. Section margins
+  no longer clear the close button (16px 0 both breakpoints).
+  Cache-bust ?v=2026-12-19d.
