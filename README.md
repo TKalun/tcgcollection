@@ -1074,3 +1074,23 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   aria-label, `.scan-note` CSS stays (matches sheet still uses it),
   camera stage top margin dropped so no gap is left at the panel top.
   Cache-bust ?v=2026-12-18e.
+
+### Camera auto-opens on Scan page (2026-12-18 night MST)
+- Thomas: "can you make the camera open automatically when in the
+  scan page?" Route entry to Scan now auto-starts the in-page rear
+  camera (same 1920x1080/focus/torch/guide pipeline); leaving Scan
+  (or logout) stops the tracks. First visit shows the browser
+  permission prompt; once granted it just opens.
+- Cancel camera is respected for the rest of that visit — no
+  immediate reopen; auto-open resumes on next Scan entry, and the
+  Open camera button reopens manually anytime. Denied/unavailable:
+  one attempt (no fallback re-prompt on NotAllowedError), plain
+  error, Open camera / phone camera app / Upload stay as fallback,
+  no retry loop. Single-flight + start-token guard: re-renders
+  don't double-start, and a getUserMedia result arriving after
+  leaving Scan is stopped and dropped. Album/matches/Add-all
+  untouched; auto-open never clears the album.
+- Tests 146/146 (new test/scan-camera-auto.test.js: mocked
+  getUserMedia lifecycle — enter starts once, leave stops, Cancel
+  respected, denied fallback, rapid-switch late stream dropped).
+  Cache-bust ?v=2026-12-18f.

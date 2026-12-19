@@ -177,7 +177,7 @@ test("flow: auto-downloads idle after sign-in (hash first) and on Scan open", ()
   // activate: that froze mobile (2026-12-18).
   assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) ensureScanEmbed\(true\);/);
   assert.doesNotMatch(app, /ensureScanEmbed\(\);/);
-  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); \}/);
+  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); autoStartCamera\(\); \}/);
 });
 
 test("flow: browser data saver pauses the auto-download with a quiet note", () => {
