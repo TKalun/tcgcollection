@@ -1974,15 +1974,13 @@ body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .p
   animation:scan-spin .8s linear infinite}
 @keyframes scan-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.scan-spinner{animation:none}}
-/* Enhanced scanner (Phase 2) opt-in panel: offer + progress, collapsing
+/* Enhanced scanner (Phase 2) auto-download panel: note + progress, collapsing
    to a small ready line once downloaded. Hash scanner stays instant. */
 .scan-embed-panel{margin-top:10px; padding:10px 12px; border:1px dashed var(--line);
   border-radius:12px; background:var(--surface)}
 .scan-embed-panel.ready{padding:6px 12px; border-style:solid}
 .scan-embed-title{margin:0; font-size:14px; font-weight:600; color:var(--ink)}
 .scan-embed-note{margin:4px 0 0; font-size:13px; color:var(--muted)}
-.scan-embed-actions{margin-top:9px}
-.scan-embed-actions button{min-height:44px; padding:8px 16px}
 .scan-embed-progress{display:flex; align-items:center; gap:10px; margin-top:9px;
   font-size:13px; color:var(--muted)}
 .scan-embed-progress[hidden]{display:none}

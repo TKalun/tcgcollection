@@ -105,11 +105,14 @@ test("scan-embed: built-in manifest without KV; missing KV file is 503", async (
   assert.equal((await empty.call("/api/scan-embed/index")).status, 503);
 });
 
-/* ---------- Scan page opt-in panel ---------- */
-test("UI: opt-in panel copy, download button, progress bar, no fake cancel", () => {
+/* ---------- Scan page auto-download panel ---------- */
+test("UI: auto-download panel copy, progress bar, no download button/cancel", () => {
   assert.match(html, /id="scanEmbedPanel"/);
-  assert.match(html, /Enhanced scanner \(beta\) — ~46–61 MB one-time download, best on Wi-Fi\. Better on sleeved\/toploader cards\./);
-  assert.match(html, /id="scanEmbedDownload">Download enhanced scanner</);
+  assert.match(html, /Enhanced scanner \(beta\) — downloads automatically once \(~46–61 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
+  // Thomas 2026-12-18: auto download — no tap-to-download gate.
+  assert.doesNotMatch(html, /scanEmbedDownload/);
+  assert.doesNotMatch(html, /Download enhanced scanner/);
+  assert.doesNotMatch(app, /scanEmbedDownload/);
   assert.match(html, /<progress id="scanEmbedProgressBar"/);
   assert.match(html, /id="scanEmbedProgressText"/);
   // Standard scanner works regardless; photos stay on-device.
@@ -126,39 +129,46 @@ test("UI: scan-embed.js loads before app.js, one cache-bust version for all", ()
   const versions = [...html.matchAll(/\?v=([\w-]+)/g)].map((m) => m[1]);
   assert.ok(versions.length >= 5);
   assert.equal(new Set(versions).size, 1, versions.join(","));
-  assert.notEqual(versions[0], "2026-12-17h");
+  assert.notEqual(versions[0], "2026-12-18a");
   const order = ["scan-match.js", "scan-embed.js", "app.js"]
     .map((f) => html.indexOf(f));
   assert.ok(order[0] > -1 && order[0] < order[1] && order[1] < order[2], order.join(","));
 });
 
-test("Info page: opencollect Apache-2.0 + onnxruntime-web MIT, size, on-device", () => {
+test("Info page: opencollect Apache-2.0 + onnxruntime-web MIT, auto-download, on-device", () => {
   assert.match(html, /opencollect/);
   assert.match(html, /Apache License 2\.0/);
   assert.match(html, /ONNX Runtime Web/);
   assert.match(html, /MIT License/);
-  assert.match(html, /~46–61 MB one-time download, best on Wi-Fi, cached on your device/);
+  assert.match(html, /downloads automatically once after sign-in — ~46–61 MB, best on Wi-Fi — and is cached on your device/);
   assert.match(html, /matching still runs entirely on-device and photos are never uploaded/);
+  assert.doesNotMatch(html, /optional enhanced scanner/i);
 });
 
 /* ---------- app.js state flow ---------- */
-test("flow: nothing downloads without opt-in; flag stores intent only", () => {
-  assert.match(app, /const SCAN_EMBED_OPTIN_KEY = 'kalun-scan-embed-optin'/);
-  // Only the flag value '1' is persisted — no model/index bytes in localStorage.
-  assert.match(app, /localStorage\.setItem\(SCAN_EMBED_OPTIN_KEY, '1'\)/);
+test("flow: auto-downloads idle after sign-in (hash first) and on Scan open", () => {
+  // No opt-in flag anymore; localStorage is theme/currency only.
+  assert.doesNotMatch(app, /SCAN_EMBED_OPTIN|kalun-scan-embed-optin|scanEmbedOptedIn/);
   const setItems = [...app.matchAll(/localStorage\.setItem\(([^;]*)\)/g)].map((m) => m[1]);
-  assert.ok(setItems.every((s) => /kalun-theme|kalun-currency|SCAN_EMBED_OPTIN_KEY/.test(s)),
+  assert.ok(setItems.every((s) => /kalun-theme|kalun-currency/.test(s)),
     setItems.join(" | "));
-  // Auto-restore is gated on a previous opt-in and runs once per session.
-  assert.match(app, /if \(!scanEmbedOptedIn\(\) \|\| state\.scanEmbedAutoTried\) return;/);
-  assert.match(app, /state\.scanEmbedAutoTried = true;/);
-  // Restore is hooked to opening Scan, not to sign-in prefetch.
-  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) maybeRestoreScanEmbed\(\);/);
-  assert.doesNotMatch(app, /prefetchScanIndex[\s\S]{0,300}downloadScanEmbed/);
+  // Idle prefetch after sign-in: hash index first, then enhanced.
+  assert.match(app, /const run = async \(\) => \{ await ensureScanIndex\(\); ensureScanEmbed\(\); \};/);
+  assert.match(app, /requestIdleCallback\(run, \{ timeout: 5000 \}\)/);
+  assert.match(app, /prefetchScanIndex\(\);/);
+  // Opening Scan (re)starts it — cached restore, or retry after failure.
+  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) ensureScanEmbed\(\);/);
+  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); \}/);
+});
+
+test("flow: browser data saver pauses the auto-download with a quiet note", () => {
+  assert.match(app, /navigator\.connection && navigator\.connection\.saveData/);
+  assert.match(app, /if \(scanEmbedDataSaverOn\(\)\) \{\s*\n\s*state\.scanEmbed\.status = 'paused';/);
+  assert.match(app, /data saver is on, so the ~46–61 MB download is waiting/);
+  assert.match(app, /turn data saver off and reopen Scan/);
 });
 
 test("flow: download fetches manifest, single-flight, progress + ready/error states", () => {
-  assert.match(app, /\$\('scanEmbedDownload'\)\.addEventListener\('click', \(\) => downloadScanEmbed\(false\)\)/);
   assert.match(app, /if \(state\.scanEmbedPromise\) return state\.scanEmbedPromise;/);
   assert.match(app, /const manifest = await apiGet\('\/api\/scan-embed\/manifest'\)/);
   assert.match(app, /await ScanEmbed\.ensureDownloaded\(manifest, onScanEmbedProgress\)/);
@@ -166,8 +176,10 @@ test("flow: download fetches manifest, single-flight, progress + ready/error sta
   assert.match(app, /Downloading… \$\{Math\.round\(se\.got \/ 1048576\)\} of/);
   assert.match(app, /standard scanner still works meanwhile/);
   assert.match(app, /status\.textContent = 'Enhanced scanner ready'/);
-  assert.match(app, /'Try download again'/);
-  assert.match(app, /the standard scanner still works\. Check your connection/);
+  assert.match(app, /status\.textContent = 'Preparing enhanced scanner…'/);
+  // Failure is a quiet line + automatic retry next Scan open, no button.
+  assert.match(app, /It retries automatically next time you open Scan/);
+  assert.doesNotMatch(app, /Try download again/);
   // A resolve that never becomes ready is an error, not a false ready.
   assert.match(app, /if \(!scanEmbedReady\(\)\)\s*\n?\s*throw new Error\('download finished but enhanced scanner did not start'\)/);
 });
