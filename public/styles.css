@@ -2074,3 +2074,38 @@ body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .p
   width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
   background:var(--gold); color:#111; font-size:12px; font-weight:800}
 .scan-confidence-line{margin:0 0 8px}
+
+/* Mobile compactness pass (Thomas, 2026-12-19; MOBILE_COMPACT_AUDIT.md).
+   Inline tile price labels, no empty status reserves, slimmer scan
+   fallbacks, match side column back beside the price on phones. */
+.card-price small{display:inline; margin:0 4px 0 0}
+.card-foot{padding-top:8px}
+#status,.catalogue-status,.drawer-status,.auth-status{min-height:0}
+#status:empty,.catalogue-status:empty,.drawer-status:empty,.auth-status:empty{display:none}
+.scan-embed-panel[hidden]{display:none}
+.scan-entry-photo{margin:0; flex:0 0 auto}
+.scan-entry-photo img{width:34px; height:46px}
+.condition-chooser-note[hidden]{display:none}
+.scan-actions button{min-height:42px}
+.scan-actions.scan-fallback-large button{min-height:52px}
+.scan-actions .scan-open-btn{min-height:56px}
+@media (max-width:640px){
+  .panel{padding:12px; margin-bottom:12px}
+  .catalogue-set-head-logo{flex:0 0 96px; min-width:0; height:56px; padding:6px 8px}
+  .catalogue-set-head-text h2{font-size:19px}
+  .detail-img-wrap{margin-top:12px; padding:12px 10px 10px}
+  .detail-img{width:min(240px,72vw)}
+  .scan-match{grid-template-columns:56px minmax(0,1fr) auto;
+    grid-template-areas:"thumb main side"; gap:10px; padding:10px}
+  .scan-match .thumb-img{width:56px}
+  .scan-match-side{flex-direction:column; align-items:flex-end; gap:6px}
+  .scan-confidence{flex:none; white-space:normal; text-align:center;
+    font-size:11px; line-height:1.2; padding:4px 8px; max-width:104px}
+  .scan-use-btn{flex:none; min-width:82px; min-height:38px; padding:6px 10px;
+    font-size:13.5px}
+  .scan-market-price{margin-top:5px}
+  .scan-finish-hint{margin-top:5px}
+}
+
+.catalogue-count:empty,.confirm-dialog p.condition-sheet-note:empty{display:none}
+.colour-key{margin-top:8px}

@@ -1428,3 +1428,35 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Dec 8-9 2026 snapshot; scanner download/credits consolidated
   (TCGCSV/CardCorpus/opencollect/ONNX/Tesseract credits kept).
   No beta/sample wording. Cache-bust ?v=2026-12-19r. No D1 writes.
+
+### Mobile compactness pass + finish-hint wording (2026-12-19)
+- Thomas approved applying all of MOBILE_COMPACT_AUDIT.md. Applied:
+  scan match side column inline beside price on phones (no full-width
+  Use-this row), confidence once, sheet heading "Scan N", Condition
+  label, NM note dropped, photo small beside heading, search button
+  removed (Enter), none-right shortened; download block collapses
+  when ready (no ready lines), one-line downloading title; camera
+  fallbacks slim (large again when camera denied), short status
+  keeping resolution, Reset label; tiles inline Raw/Total labels,
+  rarity off tiles; bulk row counts only, graph % only, Export CSV;
+  Explore gallery count only, year-only dates, foot note removed,
+  set head small inline logo + combined Progress/Set Value line,
+  count "48 of 1,204"; Insight panel headings dropped (selector
+  shows stat), Increases/Decreases, comparison share once +
+  Unique/Total one line, scope sentence removed; Market method
+  "Singles $5+ · N days", breadth label/parent headings dropped,
+  panel padding 12px mobile; detail image 240px mobile, Price
+  history heading to aria-label, variant chip deduped, current
+  portfolio/Qty labels dropped, each-price only qty>1, graded cells
+  grade only; drawer note removed; qty sheet header/rows shortened;
+  import "nothing is written" only at preview, picker legend and
+  truncated per-row reason trimmed; add-all Portfolio label dropped
+  + short note; rename text shortened; sign-in sentence dropped;
+  empty status lines no longer reserve height.
+- Finish hint: chosen row shows no hint; unchosen two-finish hint
+  reads "Also: Reverse Holofoil $0.33"; 3+ "N finishes" unchanged;
+  Info updated to match.
+- Skipped (flag-only in audit / settled wording): sign-out icon,
+  sticky current strip, Progress/Set Value tile labels, sticky
+  All-sets back bar, collapsing matched import list.
+- Cache-bust ?v=2026-12-19s. No D1 writes.

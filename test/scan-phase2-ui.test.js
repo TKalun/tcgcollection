@@ -108,7 +108,7 @@ test("scan-embed: built-in manifest without KV; missing KV file is 503", async (
 /* ---------- Scan page auto-download panel ---------- */
 test("UI: auto-download panel copy, progress bar, no download button/cancel", () => {
   assert.match(html, /id="scanEmbedPanel"/);
-  assert.match(html, /Enhanced scanner — downloads automatically once \(~55 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards, and checks the card number and set symbol/);
+  assert.match(html, /Enhanced scanner downloading \(~55 MB\) — standard scanner works meanwhile/);
   // Thomas 2026-12-18: auto download — no tap-to-download gate.
   assert.doesNotMatch(html, /scanEmbedDownload/);
   assert.doesNotMatch(html, /Download enhanced scanner/);
@@ -116,8 +116,8 @@ test("UI: auto-download panel copy, progress bar, no download button/cancel", ()
   assert.match(html, /<progress id="scanEmbedProgressBar"/);
   assert.match(html, /id="scanEmbedProgressText"/);
   // Standard scanner works regardless; photos stay on-device.
-  assert.match(html, /standard scanner works right away either way/);
-  assert.match(html, /photos are still never uploaded/);
+  assert.match(html, /standard scanner works meanwhile/);
+  assert.match(html, /Scan photos stay on your device/); // privacy detail lives on Info
   // ScanEmbed API has no abort, so no cancel control is offered.
   assert.doesNotMatch(html, /scanEmbedCancel/);
   assert.match(css, /\.scan-embed-panel\{/);
@@ -185,7 +185,7 @@ test("flow: browser data saver pauses the auto-download with a quiet note", () =
   assert.match(app, /navigator\.connection && navigator\.connection\.saveData/);
   assert.match(app, /if \(scanEmbedDataSaverOn\(\) && !state\.scanEmbed\.downloaded\) \{\s*\n\s*state\.scanEmbed\.status = 'paused';/);
   assert.match(app, /data saver is on, so the ~55 MB download is waiting/);
-  assert.match(app, /turn data saver off and reopen Scan/);
+  assert.match(app, /Turn data saver off and reopen Scan/);
 });
 
 test("flow: download fetches manifest, single-flight, progress + ready/error states", () => {
@@ -196,11 +196,11 @@ test("flow: download fetches manifest, single-flight, progress + ready/error sta
   assert.match(app, /state\.scanEmbed\.status = 'downloaded';/);
   assert.match(app, /if \(!wantStart\) return; \/\/ downloaded; starts when Scan opens/);
   assert.match(app, /await ScanEmbed\.init\(manifest, onScanEmbedProgress\)/);
-  assert.match(app, /Preparing enhanced scanner… standard scanner still works meanwhile/);
+  assert.match(app, /Preparing enhanced scanner…/);
   assert.match(app, /manifest\.totalBytes/);
   assert.match(app, /Downloading… \$\{Math\.round\(se\.got \/ 1048576\)\} of/);
-  assert.match(app, /standard scanner still works meanwhile/);
-  assert.match(app, /status\.textContent = 'Enhanced scanner ready'/);
+  assert.match(app, /panel\.hidden = ready/); // ready: block collapses
+  assert.doesNotMatch(app, /Enhanced scanner ready/);
   assert.match(app, /status\.textContent = 'Preparing enhanced scanner…'/);
   // Failure is a quiet line + automatic retry next Scan open, no button.
   assert.match(app, /It retries automatically next time you open Scan/);

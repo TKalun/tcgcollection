@@ -11,7 +11,7 @@ test('Info describes current Raw, Scan, Explore and Market behaviour', () => {
     'Raw (Holofoil)',
     'Price-history graphs follow the default finish only',
     'Tap anywhere on a match row to choose it',
-    '+ Reverse Holofoil',
+    'Also: Reverse Holofoil',
     'keeps the sharpest of several frames',
     'card number and set symbol/code separately',
     'More cards load automatically as you reach the bottom',

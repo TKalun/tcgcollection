@@ -313,7 +313,7 @@ function stepperHtml(card, context) {
 }
 function cardTile(card, context) {
   const total = totalUsd(card);
-  const sub = [card.set_name, card.number ? `#${card.number}` : '', card.variant || '', card.rarity || ''].filter(Boolean).join(' · ');
+  const sub = [card.set_name, card.number ? `#${card.number}` : '', card.variant || ''].filter(Boolean).join(' · ');
   const checkbox = context === 'lists'
     ? `<label class="sel"><input type="checkbox" data-action-change="select-card" data-id="${card.product_id}" ${state.selected.has(card.product_id) ? 'checked' : ''} aria-label="Select ${esc(card.name)}"></label>` : '';
   return `<article class="card-row ${context === 'catalogue' ? 'catalogue-item' : ''}" data-product-id="${card.product_id}">
@@ -450,7 +450,7 @@ function renderLists() {
     const prev = Number(hist[hist.length - 2].value_usd), last = Number(hist[hist.length - 1].value_usd);
     if (prev > 0) {
       const pct = ((last - prev) / prev) * 100;
-      changeHtml = `<p class="portfolio-graph-change ${pctClass(pct)}">${pctText(pct)} <span>vs previous day</span></p>`;
+      changeHtml = `<p class="portfolio-graph-change ${pctClass(pct)}">${pctText(pct)}</p>`;
     }
   }
   graph.innerHTML = `<div class="portfolio-graph-head"><div class="portfolio-graph-title">
@@ -473,7 +473,7 @@ function renderLists() {
     cardsEl.innerHTML = shown.map((c) => cardTile(c, 'lists')).join('');
   }
   const totalQty = state.cards.reduce((s, c) => s + qtyOf(c), 0);
-  $('listTotals').innerHTML = `Showing <strong>${shown.length}</strong> of <strong>${state.cards.length}</strong> cards · Total: <strong>${totalQty}</strong> · <span class="list-total-value">${money(totalValue)}</span>`;
+  $('listTotals').innerHTML = `<strong>${shown.length}</strong>/${state.cards.length} · Total <strong>${totalQty}</strong>`;
   $('moreRow').innerHTML = '';
   const allShownSelected = shown.length > 0 && shown.every((c) => state.selected.has(c.product_id));
   $('selectAll').checked = allShownSelected;
@@ -733,19 +733,17 @@ function renderSetGallery() {
     $('catalogueCount').textContent = '';
     return;
   }
-  el.innerHTML = `<div class="set-gallery-head"><h2>Sets</h2><span>${sets.length} sets</span></div>` + sets.map((s) => `
+  el.innerHTML = `<div class="set-gallery-head"><span>${sets.length} sets</span></div>` + sets.map((s) => `
     <button type="button" class="set-tile" data-action="open-set" data-id="${s.group_id}">
       <span class="set-tile-logo">${s.logo_url
         ? `<img src="${esc(s.logo_url)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(s.name).replace(/'/g, '')}'))">`
         : `<strong>${esc(s.name)}</strong>`}</span>
       <span class="set-tile-name">${esc(s.name)}</span>
-      ${s.published_on ? `<span class="set-tile-meta">${esc(String(s.published_on).slice(0, 10))}</span>` : ''}
+      ${s.published_on ? `<span class="set-tile-meta">${esc(String(s.published_on).slice(0, 4))}</span>` : ''}
       <span class="set-tile-count">Progress: ${s.owned_unique ?? 0}/${s.set_size ?? '?'}</span>
       <span class="set-tile-value">Set Value <b>${money(s.set_value_usd)}</b></span>
     </button>`).join('');
-  $('catalogueCount').textContent = state.currentId
-    ? 'Progress and Set Value count the current portfolio.'
-    : 'Create a portfolio to track set progress.';
+  $('catalogueCount').textContent = state.currentId ? '' : 'Create a portfolio to track set progress.';
   $('catalogueStatus').textContent = '';
 }
 function renderCatalogueCards(appendedCards, previousCount) {
@@ -760,8 +758,7 @@ function renderCatalogueCards(appendedCards, previousCount) {
     head.innerHTML = `<div class="catalogue-set-head-main">
       <span class="catalogue-set-head-logo">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<strong>${esc(s.name)}</strong>`}</span>
       <span class="catalogue-set-head-text"><h2>${setSymbol(s.symbol_url)}${esc(s.name)}</h2>
-      <p class="catalogue-set-head-meta">Progress: <strong>${s.owned_unique ?? 0}/${s.set_size ?? '?'}</strong>${s.published_on ? ` · ${esc(String(s.published_on).slice(0, 10))}` : ''}</p>
-      <p class="catalogue-set-head-value">Set Value <b>${money(s.set_value_usd)}</b></p></span></div>`;
+      <p class="catalogue-set-head-meta">Progress: <strong>${s.owned_unique ?? 0}/${s.set_size ?? '?'}</strong>${s.published_on ? ` · ${esc(String(s.published_on).slice(0, 4))}` : ''} · Set Value <b>${money(s.set_value_usd)}</b></p></span></div>`;
   } else head.hidden = true;
 
   if (!state.catalogue.cards.length) {
@@ -777,8 +774,7 @@ function renderCatalogueCards(appendedCards, previousCount) {
     el.innerHTML = state.catalogue.cards.map((c) => cardTile(c, 'catalogue')).join('');
   }
   $('catalogueCount').textContent = state.catalogue.total
-    ? `Showing ${state.catalogue.cards.length} of ${state.catalogue.total} cards${state.currentId ? ` — quantities are in ${currentPortfolio()?.name || 'the current portfolio'}` : ''}`
-    : '';
+    ? `${state.catalogue.cards.length} of ${state.catalogue.total}` : '';
   renderCatalogueMore();
   $('catalogueStatus').textContent = state.currentId ? '' : 'No portfolio yet — create one from the Portfolios drawer to add cards.';
 }
@@ -901,7 +897,9 @@ function renderQtySheet() {
   const { card, finish } = state.qtySheet;
   const map = holdingsMap(card, finish);
   const market = finishPrice(card, finish);
-  $('qtyEditText').innerHTML = `<strong>${esc(card.name)}</strong>${card.set_name ? ` · ${esc(card.set_name)}` : ''}${card.number ? ` #${esc(card.number)}` : ''} — ${esc(finishLabel(card, finish))} Raw ${money(market)} (Near Mint). Condition values are estimates.`;
+  $('qtyEditText').innerHTML = (card.finishes || []).length > 1
+    ? `<strong>${esc(card.name)}</strong>${card.number ? ` #${esc(card.number)}` : ''} — Raw ${money(market)} · estimates`
+    : `<strong>${esc(card.name)}</strong>${card.set_name ? ` · ${esc(card.set_name)}` : ''}${card.number ? ` #${esc(card.number)}` : ''} — ${esc(finishLabel(card, finish))} Raw ${money(market)} (Near Mint). Condition values are estimates.`;
   const finishes = card.finishes || [];
   $('finishSelector').innerHTML = finishes.length > 1
     ? `<span class="finish-selector-label" id="finishSelectorLabel">Finish</span>
@@ -914,7 +912,7 @@ function renderQtySheet() {
     const each = market == null ? null : market * CONDITION_FACTOR[c];
     const line = each == null ? null : each * map[c];
     return `<div class="condition-row"><div class="condition-row-main">
-        <strong>${c}</strong> <span>${CONDITION_NAME[c]} · ${Math.round(CONDITION_FACTOR[c] * 100)}%</span>
+        <strong>${c}</strong> <span>${Math.round(CONDITION_FACTOR[c] * 100)}%</span>
         <small>${each == null ? 'N/A each' : `${money(each)} each`} · <b>${money(line)}</b></small></div>
       <span class="qty-stepper condition-stepper">
         <button type="button" data-action="condition-step" data-condition="${c}" data-delta="-1" aria-label="One fewer ${c}" ${map[c] === 0 ? 'disabled' : ''}>−</button>
@@ -966,7 +964,7 @@ function detailSkeletonHtml(known) {
   // not jump. Market/finish chips live under the graph (heavy), so
   // the skeleton does not show them.
   const knownMeta = known ? [
-    known.number ? `#${known.number}` : '', known.rarity || '', known.variant || '',
+    known.number ? `#${known.number}` : '', known.rarity || '',
   ].filter(Boolean).map((m) => `<span class="meta-chip">${esc(m)}</span>`).join('') : '';
   const head = known ? `
     <div class="detail-img-wrap">${thumbImg(known, 'detail-img', true)}</div>
@@ -1034,7 +1032,7 @@ function detailHeavyHtml() {
   const { data } = state.detail;
   // Order (Thomas, 2026-12-19): price history, then Raw + finish
   // prices, then the current-portfolio section, graded tables last.
-  return `<section class="history"><div class="history-head"><h3>Price history</h3></div>
+  return `<section class="history" aria-label="Price history">
       ${graphBlock('detail-' + data.card.product_id, data.history || [], 'market_usd',
         'Daily price history starts at go-live — this graph fills in as prices land.')}</section>
     ${detailMarketHtml()}
@@ -1051,13 +1049,13 @@ function detailPortfolioHtml() {
     const each = market == null ? null : market * CONDITION_FACTOR[h.condition];
     const label = h.finish ? `${esc(h.finish)} · ` : '';
     return `<div class="condition-breakdown-row"><span class="cond-name">${label}<strong>${h.condition}</strong> ×${h.qty}</span>
-      <span class="cond-each">${each == null ? '' : `${money(each)} each`}</span>
+      <span class="cond-each">${each == null || h.qty === 1 ? '' : `${money(each)} each`}</span>
       <span class="cond-line">${money(each == null ? null : each * h.qty)}</span></div>`;
   }).join('');
   return `<div class="detail-current-list">
       <div class="detail-current-list-top">
-        <div class="detail-current-list-main"><span>Current portfolio</span><strong>${esc(p.name)}</strong></div>
-        <div class="detail-qty"><span>Qty</span>${stepperHtml(tile, 'detail')}</div>
+        <div class="detail-current-list-main"><strong>${esc(p.name)}</strong></div>
+        <div class="detail-qty">${stepperHtml(tile, 'detail')}</div>
       </div>
       <div class="detail-current-list-bottom">
         <div class="detail-conditions">${condLines || '<div class="condition-breakdown-row"><span class="cond-name">Not in this portfolio yet</span></div>'}</div>
@@ -1103,7 +1101,7 @@ function gradedSection(data) {
         if (!firstGreen || cand.rank < firstGreen.rank) firstGreen = cand;
       }
       const cls = net == null ? 'g-na' : net > 25 ? 'g-green' : net > 0 ? 'g-amber' : 'g-red';
-      return `<div class="grade-cell ${cls}"><span>${esc(grader)} ${esc(g.grade)}</span><b>${money(price)}</b>
+      return `<div class="grade-cell ${cls}" aria-label="${esc(grader)} ${esc(g.grade)}"><span>${esc(g.grade)}</span><b>${money(price)}</b>
         <span>${net == null ? 'net N/A' : `net ${money(net)}`}</span></div>`;
     }).join('');
     return `<h3><span class="sec-tag ${grader === 'TAG' ? 'tag-tag' : 'psa-tag'}">${esc(grader)}</span></h3>
@@ -1126,8 +1124,10 @@ function renderDetailBody(opts = {}) {
   // Number/rarity/variant chips sit with set + name under the image
   // (Thomas, 2026-12-19); Market + finish prices moved under the
   // price-history graph (detailMarketHtml, in the heavy section).
+  const finishes = data.finishes || card.finishes || [];
+  const variantChip = finishes.length > 1 ? '' : (card.variant || '');
   const meta = [
-    card.number ? `#${card.number}` : '', card.rarity || '', card.variant || '',
+    card.number ? `#${card.number}` : '', card.rarity || '', variantChip,
   ].filter(Boolean).map((m) => `<span class="meta-chip">${esc(m)}</span>`).join('');
   $('detail').className = `detail open${p ? '' : ' detail-from-statistics'}`;
   $('detail').innerHTML = `
@@ -1225,7 +1225,7 @@ function insightStatHtml(d) {
     const portfolios = d.portfolios || [];
     const total = portfolios.reduce((s, p) => s + (num(p.value_usd ?? p.total_usd) || 0), 0);
     const history = Array.isArray(d.history) ? d.history : [];
-    return `<section class="panel statistics-value-panel"><h2>Value</h2>
+    return `<section class="panel statistics-value-panel" aria-label="Value">
       <div class="statistics-value-total"><span class="current-list-total">${money(total)}</span></div>
       <div class="portfolio-graph-chart statistics-value-chart">${graphBlock('insight', history, 'value_usd')}</div></section>`;
   }
@@ -1233,7 +1233,7 @@ function insightStatHtml(d) {
     const movers = d.movers || {};
     const inc = movers.increases || [], dec = movers.decreases || [];
     if (!inc.length && !dec.length) {
-      return `<section class="panel"><h2>Market Movers</h2>
+      return `<section class="panel" aria-label="Market Movers">
         <div class="collecting-state"><strong>Collecting data</strong>Movers need at least two days of prices — check back once daily history has built up.</div></section>`;
     }
     const col = (title, rows, cls) => `<div class="change-column"><h3 class="${cls}">${title}</h3>${
@@ -1244,31 +1244,30 @@ function insightStatHtml(d) {
           ${p7 != null ? `<span class="change-pct-7d ${pctClass(p7)}"><span class="change-period">7d</span> ${pctText(p7)}</span>` : ''}
         </span>`, 'change-card');
       }).join('') : '<p class="statistics-empty">Nothing here yet.</p>'}</div>`;
-    return `<section class="panel change-panel"><h2>Market Movers</h2>
-      <div class="change-columns">${col('Biggest Increases', inc, 'pos')}${col('Biggest Decreases', dec, 'neg')}</div></section>`;
+    return `<section class="panel change-panel" aria-label="Market Movers">
+      <div class="change-columns">${col('Increases', inc, 'pos')}${col('Decreases', dec, 'neg')}</div></section>`;
   }
   if (stat === 'comparison') {
     const rows = [...(d.portfolios || [])].sort((a, b) => (num(b.value_usd ?? b.total_usd) || 0) - (num(a.value_usd ?? a.total_usd) || 0));
     const total = rows.reduce((s, p) => s + (num(p.value_usd ?? p.total_usd) || 0), 0);
-    if (!rows.length) return '<section class="panel"><h2>Portfolio comparison</h2><p class="statistics-empty">Nothing to compare yet.</p></section>';
-    return `<section class="panel"><h2>Portfolio comparison</h2>${rows.map((p) => {
+    if (!rows.length) return '<section class="panel" aria-label="Portfolio comparison"><p class="statistics-empty">Nothing to compare yet.</p></section>';
+    return `<section class="panel" aria-label="Portfolio comparison">${rows.map((p) => {
       const v = num(p.value_usd ?? p.total_usd) || 0;
       const share = total > 0 ? (v / total) * 100 : 0;
       const top = p.top_holding || p.topHolding;
       return `<div class="bar-row"><div class="bar-head"><strong>${esc(p.name)}</strong><span>${share.toFixed(1)}%</span></div>
         <div class="bar-track"><div class="bar-fill" style="width:${share.toFixed(1)}%"></div></div>
-        <p class="list-market-value"><span class="market-swatch"></span><span>Market Value - </span><b>${money(v)} <span class="share">(${share.toFixed(1)}%)</span></b></p>
+        <p class="list-market-value"><span class="market-swatch"></span><span>Market Value </span><b>${money(v)}</b></p>
         <div class="list-stat-lines">
-          <div><span>Unique Cards - </span><b>${p.unique_cards ?? '—'}</b></div>
-          <div><span>Total - </span><b>${p.total_qty ?? '—'}</b></div>
-          ${top ? `<div><span>Top Holding - </span><button type="button" class="top-holding-link" data-action="open-detail" data-context="insight" data-id="${top.product_id}"><span class="top-holding-name">${esc(top.name)}</span> · ${money(top.total_usd ?? top.market_usd)}</button></div>` : ''}
+          <div><span>Unique </span><b>${p.unique_cards ?? '—'}</b><span> · Total </span><b>${p.total_qty ?? '—'}</b></div>
+          ${top ? `<div><span>Top Holding </span><button type="button" class="top-holding-link" data-action="open-detail" data-context="insight" data-id="${top.product_id}"><span class="top-holding-name">${esc(top.name)}</span> · ${money(top.total_usd ?? top.market_usd)}</button></div>` : ''}
         </div></div>`;
     }).join('')}</section>`;
   }
   if (stat === 'top') {
     const rows = d.topHoldings || d.top_holdings || [];
-    if (!rows.length) return '<section class="panel"><h2>Top holdings</h2><p class="statistics-empty">No holdings in the selected portfolios yet.</p></section>';
-    return `<section class="panel"><h2>Top holdings</h2>${rows.map((c, i) => {
+    if (!rows.length) return '<section class="panel" aria-label="Top holdings"><p class="statistics-empty">No holdings in the selected portfolios yet.</p></section>';
+    return `<section class="panel" aria-label="Top holdings">${rows.map((c, i) => {
       const p7 = moverPct(c, '7d');
       return topCardRow(c, i, `<span class="holding">${money(c.total_usd ?? c.value_usd ?? c.market_usd)}
         ${p7 != null ? `<span class="holding-change ${pctClass(p7)}"><span class="change-period">7d</span> ${pctText(p7)}</span>` : ''}
@@ -1277,8 +1276,8 @@ function insightStatHtml(d) {
   }
   // sets
   const rows = d.sets || [];
-  if (!rows.length) return '<section class="panel"><h2>Sets</h2><p class="statistics-empty">No sets represented in the selected portfolios yet.</p></section>';
-  return `<section class="panel"><h2>Sets</h2>${rows.map((s) => `
+  if (!rows.length) return '<section class="panel" aria-label="Sets"><p class="statistics-empty">No sets represented in the selected portfolios yet.</p></section>';
+  return `<section class="panel" aria-label="Sets">${rows.map((s) => `
     <div class="set-stat">${setSymbol(s.symbol_url)}<div><strong>${esc(s.name || s.set_name || '')}</strong>
       <small>${s.owned_unique ?? s.unique_cards ?? ''}${s.set_size ? `/${s.set_size}` : ''} cards</small></div>
       <b>${money(s.set_value_usd ?? s.value_usd)}</b></div>`).join('')}</section>`;
@@ -1315,7 +1314,7 @@ function breadthHtml(b) {
   if (!total) return '';
   const pc = (n) => ((n / total) * 100).toFixed(1);
   return `<section class="panel"><h2>Market breadth</h2>
-    <div class="breadth-row"><div class="breadth-label"><span>Cards priced $5+</span><small>${total} cards</small></div>
+    <div class="breadth-row"><div class="breadth-label"><small>${total} cards</small></div>
     <div class="breadth-bar"><i class="breadth-up" style="width:${pc(up)}%"></i><i class="breadth-flat" style="width:${pc(flat)}%"></i><i class="breadth-down" style="width:${pc(down)}%"></i></div>
     <div class="breadth-legend">
       <span><i class="breadth-up"></i>Up <b>${up}</b> (${pc(up)}%)</span>
@@ -1359,17 +1358,17 @@ function renderMarket() {
   el.innerHTML = `
     <section class="panel market-index-panel"><div class="market-index-head"><div>
       <h2>Market Index</h2>
-      <p class="market-method">Singles priced $5+, from the daily price sync${d.days != null ? ` · ${d.days} days of history` : ''}.</p></div></div>
+      <p class="market-method">Singles $5+${d.days != null ? ` · ${d.days} days` : ''}</p></div></div>
       <div class="portfolio-graph-chart market-chart">${graphBlock('market', d.history || [], 'value_usd',
         'The index graph fills in as daily prices land.')}</div></section>
     ${breadthHtml(d.breadth)}
-    <section class="panel"><h2>Sets</h2><div class="market-set-columns">
+    <section class="panel" aria-label="Sets"><div class="market-set-columns">
       ${marketSetColumn('Hottest sets', d.sets && d.sets.hottest, 'pos')}
       ${marketSetColumn('Coldest sets', d.sets && d.sets.coldest, 'neg')}
     </div></section>
-    <section class="panel change-panel"><h2>Market movers</h2>
+    <section class="panel change-panel" aria-label="Market movers">
       ${(inc.length || dec.length)
-        ? `<div class="change-columns">${moverCol('Biggest Increases', inc, 'pos')}${moverCol('Biggest Decreases', dec, 'neg')}</div>`
+        ? `<div class="change-columns">${moverCol('Increases', inc, 'pos')}${moverCol('Decreases', dec, 'neg')}</div>`
         : '<div class="collecting-state"><strong>Collecting data</strong>Movers appear once there are at least two days of prices.</div>'}
     </section>`;
 }
@@ -1389,7 +1388,7 @@ function scanIndexBar() {
   if (!bar) return;
   const si = state.scanIndex;
   if (si.status === 'ready') {
-    bar.innerHTML = `<span class="scan-index-ready">Scanner ready — ${si.manifest.count.toLocaleString()} cards on this device.</span>`;
+    bar.innerHTML = ''; // ready: no line (compact, Thomas 2026-12-19)
   } else if (si.status === 'preparing') {
     bar.innerHTML = `<span class="scan-index-preparing"><span class="scan-spinner" aria-hidden="true"></span>Preparing scanner… ${si.progress || ''}</span>`;
   } else if (si.status === 'error') {
@@ -1497,32 +1496,33 @@ function renderScanEmbedPanel() {
   const ready = se.status === 'ready';
   const busy = se.status === 'downloading' || se.status === 'preparing';
   panel.classList.toggle('ready', ready);
+  panel.hidden = ready; // ready: whole block goes (compact)
   $('scanEmbedTitle').hidden = ready;
   $('scanEmbedNote').hidden = ready;
   $('scanEmbedProgress').hidden = !busy;
   const status = $('scanEmbedStatus');
   status.classList.toggle('error', se.status === 'error');
   if (ready) {
-    status.textContent = 'Enhanced scanner ready';
+    status.textContent = '';
   } else if (se.status === 'preparing') {
     $('scanEmbedProgressBar').removeAttribute('value'); // indeterminate
     $('scanEmbedProgressText').textContent =
-      'Preparing enhanced scanner… standard scanner still works meanwhile.';
+      'Preparing enhanced scanner…';
     status.textContent = '';
   } else if (busy) {
     const bar = $('scanEmbedProgressBar');
     if (se.total > 0) bar.value = Math.min(100, Math.round(100 * se.got / se.total));
     else bar.removeAttribute('value'); // indeterminate until sizes known
     $('scanEmbedProgressText').textContent = se.total > 0
-      ? `Downloading… ${Math.round(se.got / 1048576)} of ${Math.round(se.total / 1048576)} MB (${Math.min(100, Math.round(100 * se.got / se.total))}%) — standard scanner still works meanwhile.`
-      : 'Downloading enhanced scanner… standard scanner still works meanwhile.';
+      ? `Downloading… ${Math.round(se.got / 1048576)} of ${Math.round(se.total / 1048576)} MB (${Math.min(100, Math.round(100 * se.got / se.total))}%)`
+      : 'Downloading enhanced scanner…';
     status.textContent = '';
   } else if (se.status === 'downloaded') {
-    status.textContent = 'Enhanced scanner downloaded — it starts when you open Scan. The standard scanner still works meanwhile.';
+    status.textContent = 'Enhanced scanner downloaded — starts on Scan open.';
   } else if (se.status === 'paused') {
-    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~55 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
+    status.textContent = 'Enhanced scanner paused — data saver is on, so the ~55 MB download is waiting. Turn data saver off and reopen Scan to download it.';
   } else if (se.status === 'error') {
-    status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. It retries automatically next time you open Scan (Wi-Fi is best).';
+    status.textContent = 'Enhanced scanner download didn’t finish. It retries automatically next time you open Scan (Wi-Fi is best).';
   } else {
     status.textContent = 'Preparing enhanced scanner…';
   }
@@ -1853,7 +1853,7 @@ function scanFinishHintHtml(card, currentFinish = '') {
   const other = finishes.find((f) => (f.finish || '') !== (currentFinish || ''))
     || finishes.find((f) => !f.is_default) || finishes[1];
   const label = other.sub_type || other.finish || 'Default';
-  return `<span class="scan-finish-hint">+ ${esc(label)} ${money(other.market_usd)}</span>`;
+  return `<span class="scan-finish-hint">Also: ${esc(label)} ${money(other.market_usd)}</span>`;
 }
 function scanFinishShortLabel(finish) {
   return { 'Reverse Holofoil': 'Rev Holo', Holofoil: 'Holo' }[finish] || finish;
@@ -1943,14 +1943,15 @@ function closeScanSheet() {
 }
 function renderScanSheet(entry) {
   const idx = state.scan.indexOf(entry);
-  $('scanMatchesHeading').textContent = `Scan ${idx + 1}${entry.card ? ` — ${entry.card.name}` : ' — identify this card'}`;
+  $('scanMatchesHeading').textContent = `Scan ${idx + 1}`;
   $('scanConditionWrap').hidden = false;
   document.querySelectorAll('[data-scan-condition]').forEach((b) =>
     b.setAttribute('aria-checked', String(b.dataset.scanCondition === entry.condition)));
   const val = scanEntryValue(entry);
-  $('scanConditionNote').textContent = entry.card
+  $('scanConditionNote').textContent = entry.card && entry.condition !== 'NM'
     ? `${CONDITION_NAME[entry.condition]} estimate: ${moneyText(val)} (${Math.round(CONDITION_FACTOR[entry.condition] * 100)}% of ${entry.finish ? `${entry.finish} ` : ''}Raw).`
-    : 'Condition applies once the card is identified.';
+    : '';
+  $('scanConditionNote').hidden = !$('scanConditionNote').textContent;
   // Finish row under Condition, only for a chosen multi-finish card.
   const finishOptions = scanFinishOptions(entry.card);
   if (entry.finish && !finishOptions.some((f) => (f.finish || '') === entry.finish))
@@ -1972,8 +1973,7 @@ function renderScanSheet(entry) {
     : entry.waitingForIndex
       ? '<p class="statistics-empty">Preparing scanner… matching starts automatically. Name search below works meanwhile.</p>'
     : candidates.length
-      ? `<p class="scan-confidence-line"><span class="scan-confidence">${esc(entry.confidence ? entry.confidence.label : 'Possible matches')}</span></p>
-         ${scanResultsHtml(entry, candidates, true)}`
+      ? scanResultsHtml(entry, candidates, true)
       : entry.candidates
         ? `<p class="statistics-empty">${esc(entry.confidence ? entry.confidence.label : 'No scanner match — search by name.')}</p>
            <p class="statistics-empty">Retake tips: fill the yellow corners, tap the card to focus, wait for the Sharp label, plain background, and tilt a sleeved/toploader card slightly so light does not bounce into the lens.</p>`
@@ -1983,7 +1983,6 @@ function renderScanSheet(entry) {
     <div class="scan-search-row">
       <input id="scanSearchInput" type="search" placeholder="Name, set, number — e.g. Dragonite promo" autocomplete="off"
         value="${entry.card ? esc(entry.card.name) : ''}" aria-label="Search catalogue by card name">
-      <button type="button" class="primary" data-action="scan-search">Search</button>
     </div>
     <div id="scanResults">${scanResultsHtml(entry, state.scanResults)}</div>
     ${scanTieBreakReadoutHtml(entry)}`;
@@ -1999,7 +1998,7 @@ function scanResultsHtml(entry, list, isCandidate) {
     // "Use this" stays as the visual affordance inside it, as a span so
     // there is exactly one interactive element / one trigger per row.
     const shownRaw = chosen ? finishPrice(c, entry.finish || '') : c.market_usd;
-    const shownVariant = chosen ? finishLabel(c, entry.finish || '') : c.variant;
+    const shownVariant = chosen && entry.finish ? entry.finish : '';
     return `<button type="button" class="scan-match ${chosen ? 'chosen' : ''} ${chosen || (isCandidate && i === 0) ? 'best' : ''}"
         data-action="scan-use" data-id="${c.product_id}" aria-pressed="${chosen}"
         aria-label="${chosen ? 'Chosen' : 'Use'} ${esc(c.name)}${c.number ? ` number ${esc(c.number)}` : ''}${c.set_name ? ` from ${esc(c.set_name)}` : ''}">
@@ -2007,7 +2006,7 @@ function scanResultsHtml(entry, list, isCandidate) {
       <span class="scan-match-main"><span class="catalogue-name">${esc(c.name)}</span>
         <span class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', shownVariant || ''].filter(Boolean).join(' · '))}</span></span>
         <span class="scan-market-price"><span>Raw</span><strong>${money(shownRaw)}</strong></span>
-        ${scanFinishHintHtml(c, chosen ? (entry.finish || '') : '')}</span>
+        ${chosen ? '' : scanFinishHintHtml(c)}</span>
       <span class="scan-match-side">
         ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}
@@ -2066,6 +2065,7 @@ async function startCamera(opts = {}) {
   if (!opts.auto) state.cameraAutoOff = false; // manual Open camera re-arms
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     state.cameraAutoOff = true;
+    $('scanActions')?.classList.toggle('scan-fallback-large', true);
     scanStatus('In-page camera is not available here — use Use phone camera app or Upload a photo.', true);
     return;
   }
@@ -2129,6 +2129,7 @@ async function startCamera(opts = {}) {
       stream.getTracks().forEach((t) => t.stop());
       return;
     }
+    $('scanActions')?.classList.toggle('scan-fallback-large', false);
     state.cameraStream = stream;
     const video = $('scanVideo');
     video.srcObject = stream;
@@ -2161,7 +2162,7 @@ async function startCamera(opts = {}) {
     if (stale()) { stopCamera(); return; }
     const settings = track && track.getSettings ? track.getSettings() : {};
     const res = settings.width && settings.height ? ` (${settings.width}×${settings.height})` : '';
-    scanStatus(`Line the card itself (not the sleeve/toploader edges) up inside the yellow corners${res}. ${cameraFocusHint(track)} Watch the sharpness label, then tap Take photo.`);
+    scanStatus(`Fill the yellow corners${res} · tap to focus · wait for Sharp.`);
     startSharpnessMeter();
   } catch (e) {
     if (!stale()) {
@@ -2169,6 +2170,7 @@ async function startCamera(opts = {}) {
       // and auto-start does not retry until the next Scan entry.
       state.cameraAutoOff = true;
       $('scanStartCamera').hidden = false;
+      $('scanActions')?.classList.toggle('scan-fallback-large', true);
       scanStatus('Camera could not be opened — use Use phone camera app or Upload a photo instead.', true);
     }
   } finally {
@@ -2495,9 +2497,7 @@ function showcaseSkipReason(p) {
     return `Skipped at launch — ${games} is not imported yet (Pokemon only).`;
   }
   if (p.truncated) {
-    return `Server read only ${Number(p.totalQty) || 0} of ${p.expectedQty ?? '?'} in total — `
-      + 'Continue reads this portfolio in full in your browser (search slices), '
-      + 'and it only imports if the full total is found.';
+    return 'Reads in full on Continue.';
   }
   return '';
 }
@@ -2510,8 +2510,7 @@ function showcasePickerSummaryText() {
   const qty = selected.reduce((s, p) => s
     + (p.truncated && p.expectedQty != null ? Number(p.expectedQty) : Number(p.totalQty) || 0), 0);
   return `<strong>${selected.length} of ${importable.length}</strong> importable portfolio${importable.length === 1 ? '' : 's'} selected`
-    + ` · ${rows} row${rows === 1 ? '' : 's'} · Total: ${qty}. `
-    + 'Nothing is written until you check the preview and confirm.';
+    + ` · ${rows} row${rows === 1 ? '' : 's'} · Total: ${qty}.`;
 }
 function showcaseWarningsHtml(warnings) {
   if (!warnings || !warnings.length) return '';
@@ -2562,7 +2561,7 @@ function showcasePickerHtml() {
       <button type="button" data-action="showcase-select-all" ${importable.length ? '' : 'disabled'}>Select all</button>
       <button type="button" data-action="showcase-clear" ${importable.length ? '' : 'disabled'}>Clear</button>
     </div>
-    <fieldset class="import-portfolio-picker"><legend>Choose portfolios to import</legend>
+    <fieldset class="import-portfolio-picker" aria-label="Choose portfolios to import">
       ${rows || '<p class="import-hint">No public portfolios found on that Showcase.</p>'}
     </fieldset>
     <p class="import-picker-summary" id="showcasePickerSummary">${showcasePickerSummaryText()}</p>
@@ -2597,8 +2596,7 @@ function showcaseSlicingHtml() {
       public Showcase page — Collectr only gives the server the first 30 rows,
       so your browser is collecting the rest by search slices.</p>
     <p class="import-picker-summary" id="showcaseSliceProgress">${esc(sl.progressText || 'Starting…')}</p>
-    <p class="import-hint">Nothing is imported until the full total is found and you
-      check the preview. This can take a minute for a large portfolio.</p>
+    <p class="import-hint">This can take a minute for a large portfolio.</p>
     <button type="button" class="import-download-btn" data-action="showcase-slice-cancel">Stop reading</button>
     <p class="import-error" id="importError" role="alert"></p>`;
 }
@@ -2690,8 +2688,7 @@ function renderImport() {
   const imp = state.import;
   const body = $('importBody');
   if (imp.view === 'home') {
-    body.innerHTML = `<p>Nothing is written until you check a preview and confirm.</p>
-      <div class="import-source-options">
+    body.innerHTML = `<div class="import-source-options">
         <button type="button" class="import-source-btn" data-action="import-door" data-door="showcase">
           <strong>Collectr Showcase link</strong>
           <span>Paste your public Showcase profile link (no PRO needed) and choose which portfolios to import.</span></button>
@@ -2977,7 +2974,7 @@ function openRename(id) {
   if (!p) return;
   state.renameId = id;
   state.renameLocked = Boolean(p.locked);
-  $('renameListText').innerHTML = `Rename <strong>${esc(p.name)}</strong>. The padlock locks the portfolio so its delete button is hidden.`;
+  $('renameListText').innerHTML = `Rename <strong>${esc(p.name)}</strong>.`;
   $('renameListName').value = p.name;
   $('renameListError').textContent = '';
   renderLockButton();
@@ -3231,7 +3228,7 @@ function bindEvents() {
       `<option value="${p.id}" ${p.id === state.currentId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
     $('scanAddAllNote').textContent = unidentified
       ? `${unidentified} scan${unidentified === 1 ? ' is' : 's are'} still unidentified — identify every scan before adding all.`
-      : 'Duplicates stack onto copies already in the portfolio. The album clears once the cards are added.';
+      : 'Duplicates stack. Album clears after adding.';
     $('scanAddAllConfirm').hidden = false;
   });
   $('scanAddAllNo').addEventListener('click', () => { $('scanAddAllConfirm').hidden = true; });
