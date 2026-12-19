@@ -1558,7 +1558,8 @@ async function tieBreakScanEntry(entry, cardCanvas) {
   } catch {
     /* A failed read is reported as couldn't-read, not hidden. */
     if (before && entry.candidates === before && !entry.card) {
-      entry.tieBreak = { number: null, symbolSet: null, symbolUrl: null };
+      entry.tieBreak = { number: null, symbolSet: null, symbolUrl: null,
+        setCode: null, setCodeSet: null };
       if (state.scanOpenId === entry.id) renderScanSheet(entry);
     }
   }
@@ -1569,13 +1570,15 @@ async function tieBreakScanEntry(entry, cardCanvas) {
 function scanTieBreakReadoutHtml(entry) {
   if (entry.card || !entry.tieBreak) return '';
   if (entry.tieBreak === 'checking')
-    return '<p class="scan-tiebreak-readout" role="status">Checking card number and set symbol…</p>';
+    return '<p class="scan-tiebreak-readout" role="status">Checking card number and set symbol/code…</p>';
   const r = entry.tieBreak;
-  if (!r.number && !r.symbolSet)
-    return '<p class="scan-tiebreak-readout" role="status">Couldn’t read the card number or set symbol — check the printing before adding.</p>';
+  if (!r.number && !r.symbolSet && !r.setCode)
+    return '<p class="scan-tiebreak-readout" role="status">Couldn’t read the card number or set symbol/code — check the printing before adding.</p>';
   const symbol = r.symbolSet
     ? `Set symbol: ${r.symbolUrl ? `<img src="${esc(r.symbolUrl)}" alt=""> ` : ''}${esc(r.symbolSet)}`
-    : 'Set symbol: couldn’t read';
+    : r.setCode
+      ? `Set code: ${esc(r.setCode)}${r.setCodeSet ? ` (${esc(r.setCodeSet)})` : ''}`
+      : 'Set symbol/code: couldn’t read';
   const number = r.number ? `Read number: ${esc(r.number)}` : 'Card number: couldn’t read';
   return `<p class="scan-tiebreak-readout" role="status">${number} · ${symbol}</p>`;
 }

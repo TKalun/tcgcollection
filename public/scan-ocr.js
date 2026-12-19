@@ -1,7 +1,9 @@
 /* Kalun TCG scanner tie-breaker: card-number OCR + set-symbol shape
    matching. Role is deliberately weak: the embedding/hash scanner
    produces the top-5, this module only re-ranks them when it reads a
-   number that uniquely matches one candidate, or a set symbol that
+   number that uniquely matches one candidate, a printed set code
+   (Mega-era sets print e.g. "PFL" instead of a symbol icon) that
+   uniquely matches one candidate's set, or a set symbol that
    clearly favours one candidate's set. It never auto-adds, never
    demotes on a weak/absent read; the sheet footer reports what
    was read (or that it could not be read).
@@ -103,6 +105,23 @@
     return best;
   }
 
+  /* Printed set code (modern sets: "PFL EN" box bottom-left instead
+     of a symbol icon). Candidate-guided exact token only: the code
+     alone or code+EN as one OCR token. Fuzzy reads of the tiny
+     condensed box text (PFL -> QUAL on a real photo) are NOT trusted
+     for promotion/readout. Returns 1 on exact match, else 0. */
+  function scoreCandidateSetCode(candidateCode, ocrTexts) {
+    var code = normalizeNumber(candidateCode);
+    if (!/^[A-Z]{2,5}$/.test(code)) return 0;
+    var hit = 0;
+    (ocrTexts || []).forEach(function (text) {
+      String(text).toUpperCase().split(/[^A-Z0-9]+/).forEach(function (tok) {
+        if (tok === code || tok === code + "EN") hit = 1;
+      });
+    });
+    return hit;
+  }
+
   /* ---------------- re-ranking (pure) ----------------
      candidates: [{product_id, number, set_name, ...}] in scanner order.
      evidence: {ocrTexts:[], symbolScores:Map|object product_id->0..1}
@@ -128,6 +147,9 @@
       return scoreCandidateNumber(c && c.number, ocrTexts);
     });
     var symbolScore = candidates.map(function (_, i) { return sym(i); });
+    var codeScore = candidates.map(function (c) {
+      return scoreCandidateSetCode(c && c.set_code, ocrTexts);
+    });
     var order = candidates.map(function (_, i) { return i; });
     var badges = new Map();
     var promoted = null;
@@ -139,6 +161,22 @@
       if (winners.length === 1 && (bestNum === 3 || rivals.length === 0)) {
         promoted = winners[0];
         badges.set(promoted, "Number match " + candidates[promoted].number);
+      }
+    }
+    if (promoted === null) {
+      var codeWinners = order.filter(function (i) { return codeScore[i] === 1; });
+      var codeSets = [];
+      codeWinners.forEach(function (i) {
+        if (codeSets.indexOf(candidates[i].set_name) === -1)
+          codeSets.push(candidates[i].set_name);
+      });
+      var codeNumberElsewhere = bestNum >= 2 &&
+        codeWinners.length && numberScore[codeWinners[0]] < bestNum;
+      if (codeWinners.length === 1 && codeSets.length === 1 &&
+          !codeNumberElsewhere) {
+        promoted = codeWinners[0];
+        badges.set(promoted,
+          "Set code match " + normalizeNumber(candidates[promoted].set_code));
       }
     }
     if (promoted === null) {
@@ -157,14 +195,20 @@
           badges.set(promoted, "Set symbol match");
         }
       }
-    } else if (symbolScore[promoted] !== null && symbolScore[promoted] >= 0.78) {
-      badges.set(promoted, badges.get(promoted) + " · Set symbol match");
+    } else {
+      if (codeScore[promoted] === 1 &&
+          badges.get(promoted).indexOf("Set code") === -1)
+        badges.set(promoted, badges.get(promoted) +
+          " · Set code match " + normalizeNumber(candidates[promoted].set_code));
+      if (symbolScore[promoted] !== null && symbolScore[promoted] >= 0.78)
+        badges.set(promoted, badges.get(promoted) + " · Set symbol match");
     }
     if (promoted !== null && promoted !== 0) {
       order = [promoted].concat(order.filter(function (i) { return i !== promoted; }));
     }
     return { order: order, promoted: promoted, badges: badges,
-             numberScore: numberScore, symbolScore: symbolScore };
+             numberScore: numberScore, symbolScore: symbolScore,
+             codeScore: codeScore };
   }
 
 
@@ -237,7 +281,21 @@
         symbolUrl = candidates[top].symbol_url || null;
       }
     }
-    return { number: number, symbolSet: symbolSet, symbolUrl: symbolUrl };
+    var setCode = null, setCodeSet = null;
+    var codeHits = candidates.filter(function (_, i) {
+      return result.codeScore && result.codeScore[i] === 1;
+    });
+    var codeHitSets = [];
+    codeHits.forEach(function (c) {
+      if (codeHitSets.indexOf(c.set_name) === -1) codeHitSets.push(c.set_name);
+    });
+    if (codeHits.length && codeHitSets.length === 1 &&
+        !(numberCanon && result.numberScore[candidates.indexOf(codeHits[0])] < bestNum)) {
+      setCode = normalizeNumber(codeHits[0].set_code);
+      setCodeSet = codeHits[0].set_name;
+    }
+    return { number: number, symbolSet: symbolSet, symbolUrl: symbolUrl,
+             setCode: setCode, setCodeSet: setCodeSet };
   }
 
   /* ---------------- zones (pure geometry) ----------------
@@ -246,7 +304,15 @@
      bottom-right, promos either). Tight zones beat wide strips by a
      wide margin in simulation. */
   function numberZones(w, h) {
+    /* Tight zones hug the number line only (y .940-.982): the wider
+       zones also catch the illustrator line above and the silver
+       border/copyright below, which under single-line PSM made a
+       clear real photo (Absol 063/094, white-on-dark) read as
+       nothing. Tight + white padding reads it; wide zones remain
+       as fallback for eras with different number placement. */
     return [
+      { name: "blt", x: 0, y: Math.round(h * 0.940), w: Math.round(w * 0.36), h: Math.round(h * 0.042) },
+      { name: "brt", x: Math.round(w * 0.64), y: Math.round(h * 0.940), w: Math.round(w * 0.36), h: Math.round(h * 0.042) },
       { name: "bl", x: 0, y: Math.round(h * 0.925), w: Math.round(w * 0.36), h: Math.round(h * 0.075) },
       { name: "br", x: Math.round(w * 0.64), y: Math.round(h * 0.925), w: Math.round(w * 0.36), h: Math.round(h * 0.075) },
       { name: "blx", x: Math.round(w * 0.01), y: Math.round(h * 0.935), w: Math.round(w * 0.30), h: Math.round(h * 0.055) },
@@ -492,12 +558,18 @@
 
   function zoneCanvas(cardCanvas, zone, invert) {
     var scale = 2;
+    /* White padding is decisive: Tesseract's line finder fails when
+       text touches the crop edge (real-photo regression: unpadded
+       zones read nothing, padded read the number). */
+    var pad = 24;
     var c = document.createElement("canvas");
-    c.width = zone.w * scale; c.height = zone.h * scale;
+    c.width = zone.w * scale + pad * 2; c.height = zone.h * scale + pad * 2;
     var ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(cardCanvas, zone.x, zone.y, zone.w, zone.h,
-                  0, 0, c.width, c.height);
-    var img = ctx.getImageData(0, 0, c.width, c.height);
+                  pad, pad, zone.w * scale, zone.h * scale);
+    var img = ctx.getImageData(pad, pad, zone.w * scale, zone.h * scale);
     var d = img.data, min = 255, max = 0, i, v;
     var gray = new Float32Array(c.width * c.height);
     for (i = 0; i < gray.length; i++) {
@@ -510,7 +582,7 @@
       if (invert) v = 255 - v;
       d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255;
     }
-    ctx.putImageData(img, 0, 0);
+    ctx.putImageData(img, pad, pad);
     return c;
   }
 
@@ -523,13 +595,19 @@
     /* Era hint: modern sets print bottom-left, older bottom-right.
        Order zones by whichever side the candidates suggest. */
     var modern = (candidates || []).some(function (c) {
-      return /^(SV|SWSH|SM|ME)\b|Scarlet|Violet|Sword|Shield|Sun|Moon|Mega Evolution|Prismatic|Crown Zenith|Pokemon GO|Celebrations/i
-        .test(c.set_name || "");
+      return /^(SV|SWSH|SM|ME)\d|Scarlet|Violet|Sword|Shield|Sun|Moon|Mega|Phantasmal|Prismatic|Crown Zenith|Pokemon GO|Celebrations/i
+        .test(c.set_name || "") || !!c.set_code;
     });
-    if (!modern) zones = [zones[1], zones[0], zones[3], zones[2]];
+    /* Era side first, tight zone before wide; normal+inverted per
+       zone so white-on-dark modern numbers resolve early. */
+    zones = modern
+      ? [zones[0], zones[2], zones[4], zones[1], zones[3], zones[5]]
+      : [zones[1], zones[3], zones[5], zones[0], zones[2], zones[4]];
     var variants = [];
-    zones.forEach(function (z) { variants.push({ zone: z, invert: false }); });
-    zones.forEach(function (z) { variants.push({ zone: z, invert: true }); });
+    zones.forEach(function (z) {
+      variants.push({ zone: z, invert: false });
+      variants.push({ zone: z, invert: true });
+    });
     var texts = [];
     var chain = Promise.resolve();
     var stopped = false;
@@ -612,6 +690,7 @@
     canonicalNumber: canonicalNumber,
     extractNumberTokens: extractNumberTokens,
     scoreCandidateNumber: scoreCandidateNumber,
+    scoreCandidateSetCode: scoreCandidateSetCode,
     rerankCandidates: rerankCandidates,
     tieBreakReadout: tieBreakReadout,
     numberZones: numberZones,

@@ -556,7 +556,7 @@ async function catalogueSearch(env, user, url) {
   if (page.ids.length) {
     const { results } = await env.DB.prepare(
       `SELECT c.product_id, c.name, c.number, c.rarity, c.variant, c.image_url,
-              s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd
+              s.name AS set_name, s.abbreviation AS set_code, s.symbol_url, ${marketSql("c")} AS market_usd
        FROM cards c JOIN sets s ON s.group_id = c.group_id
        WHERE c.product_id IN ${IN_JSON}`)
       .bind(inJson(page.ids)).all();
@@ -604,7 +604,7 @@ async function catalogueCardsByIds(env, url) {
   if (!ids.length) return json({ cards: [] });
   const { results } = await env.DB.prepare(
     `SELECT c.product_id, c.name, c.number, c.rarity, c.variant, c.image_url,
-            s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd
+            s.name AS set_name, s.abbreviation AS set_code, s.symbol_url, ${marketSql("c")} AS market_usd
      FROM cards c JOIN sets s ON s.group_id = c.group_id
      WHERE c.kind = 'single' AND c.product_id IN ${IN_JSON}`)
     .bind(inJson(ids)).all();
@@ -766,7 +766,7 @@ async function portfolioCards(env, user, id) {
   if (!portfolio) return err(404, "portfolio not found");
   const { results: cards } = await env.DB.prepare(
     `SELECT c.product_id, c.name, c.number, c.rarity, c.variant, c.image_url,
-            s.name AS set_name, s.symbol_url, ${marketSql("c")} AS market_usd,
+            s.name AS set_name, s.abbreviation AS set_code, s.symbol_url, ${marketSql("c")} AS market_usd,
             SUM(h.qty) AS qty,
             ROUND(SUM(${holdingValueSql()}),2) AS total_usd
      FROM holdings h JOIN cards c ON c.product_id = h.product_id

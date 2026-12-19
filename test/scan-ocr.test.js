@@ -71,7 +71,7 @@ test("rerank: number evidence beats symbol pointing elsewhere", () => {
 
 test("zones cover both bottom corners at card scale", () => {
   const zones = ScanOcr.numberZones(700, 980);
-  assert.equal(zones.length, 4);
+  assert.equal(zones.length, 6);
   assert.ok(zones[0].x === 0 && zones[1].x + zones[1].w <= 700);
   assert.ok(zones.every((z) => z.y > 980 * 0.9));
 });
@@ -126,7 +126,7 @@ test("readout: number read shows even when it matches multiple or none", () => {
   assert.equal(r.number, null);
   // Nothing read.
   r = ScanOcr.tieBreakReadout(cands, { ocrTexts: ["garbage"] });
-  assert.deepEqual(r, { number: null, symbolSet: null, symbolUrl: null });
+  assert.deepEqual(r, { number: null, symbolSet: null, symbolUrl: null, setCode: null, setCodeSet: null });
 });
 
 test("readout: symbol shows set + image only when confident, never against number", () => {
@@ -152,8 +152,8 @@ test("readout: symbol shows set + image only when confident, never against numbe
 
 test("UI wiring: readout footer, checking state, cleared on re-pick", () => {
   assert.match(app, /scanTieBreakReadoutHtml\(entry\)/);
-  assert.match(app, /Checking card number and set symbol/);
-  assert.match(app, /Couldn’t read the card number or set symbol — check the printing before adding/);
+  assert.match(app, /Checking card number and set symbol\/code/);
+  assert.match(app, /Couldn’t read the card number or set symbol\/code — check the printing before adding/);
   assert.match(app, /Read number:/);
   assert.match(app, /Set symbol:/);
   // Footer sits after the search results, at the bottom of the sheet.
@@ -163,4 +163,50 @@ test("UI wiring: readout footer, checking state, cleared on re-pick", () => {
   // enhanced tie-breaker path sets it (hash/manual never do).
   assert.match(app, /entry\.card = card;\s+entry\.tieBreak = null;/);
   assert.equal((app.match(/entry\.tieBreak =(?!=)/g) || []).length, 5);
+});
+
+test("real photo regression: Absol 063/094 tight zone + padding reads number", () => {
+  // Fixture is the bottom-left crop of the straightened card from
+  // Thomas's unsleeved photo; OCR of the tight padded inverted zone
+  // produced this text (PFL box garbled, number intact).
+  const b64 = readFileSync(new URL("test/fixtures/absol-063-094-bottom.png.b64", root), "utf8")
+    .split("\n").filter((l) => l && !l.startsWith("#")).join("");
+  const png = Buffer.from(b64, "base64");
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  const absol = [
+    { product_id: 1, number: "063/094", set_name: "ME02: Phantasmal Flames", set_code: "PFL" },
+    { product_id: 2, number: "063/165", set_name: "Temporal Forces", set_code: "TEF" },
+  ];
+  const r = ScanOcr.rerankCandidates(absol, { ocrTexts: ["UPY963/094"] });
+  assert.equal(r.promoted, 0);
+  assert.match(r.badges.get(0), /Number match 063\/094/);
+  const readout = ScanOcr.tieBreakReadout(absol, { ocrTexts: ["UPY963/094"] });
+  assert.equal(readout.number, "063/094");
+  // Zones: tight number-line zone exists; zone canvas pads white.
+  const zones = ScanOcr.numberZones(700, 980);
+  assert.equal(zones[0].name, "blt");
+  assert.ok(zones[0].y >= 980 * 0.939 && zones[0].y + zones[0].h <= 980 * 0.985);
+  const ocrSrc = readFileSync(new URL("public/scan-ocr.js", root), "utf8");
+  assert.match(ocrSrc, /var pad = 24/);
+  assert.match(ocrSrc, /fillRect\(0, 0, c\.width, c\.height\)/);
+});
+
+test("set code: exact printed code promotes/readout, fuzzy does not", () => {
+  const absol = [
+    { product_id: 1, number: "063/094", set_name: "ME02: Phantasmal Flames", set_code: "PFL" },
+    { product_id: 2, number: "063/165", set_name: "Temporal Forces", set_code: "TEF" },
+  ];
+  assert.equal(ScanOcr.scoreCandidateSetCode("PFL", ["PFL EN 063/094"]), 1);
+  assert.equal(ScanOcr.scoreCandidateSetCode("PFL", ["PFLEN"]), 1);
+  assert.equal(ScanOcr.scoreCandidateSetCode("PFL", ["QUAL"]), 0);
+  const r = ScanOcr.rerankCandidates(absol, { ocrTexts: ["PFL"] });
+  assert.equal(r.promoted, 0);
+  assert.equal(r.badges.get(0), "Set code match PFL");
+  const readout = ScanOcr.tieBreakReadout(absol, { ocrTexts: ["PFL"] });
+  assert.equal(readout.setCode, "PFL");
+  assert.equal(readout.setCodeSet, "ME02: Phantasmal Flames");
+  // Fuzzy box read must not promote or show.
+  const fuzzy = ScanOcr.rerankCandidates(absol, { ocrTexts: ["QUAL"] });
+  assert.equal(fuzzy.promoted, null);
+  assert.equal(ScanOcr.tieBreakReadout(absol, { ocrTexts: ["QUAL"] }).setCode, null);
 });
