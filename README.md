@@ -1117,3 +1117,14 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   missing $3,663.73; verified vs portfolio totals. sync_stale=0;
   last_cron_at left unset until first automatic run. No Dec 16-17
   backfill (not confirmed).
+- Blurry Take photo fix + Open camera restyle (2026-12-18 night):
+  Thomas: "the take photo button looks blurry" + "make open camera
+  button have a similar style". Root cause: capture pill carried
+  .primary (selection gradient) but overrode background to flat
+  yellow + dark ink, while inheriting --selection-text-shadow
+  (dark halo for cream-on-black) — dark text + dark halo on yellow
+  read as blur; gradient hover also won on tap. Fix: both pills
+  text-shadow/box-shadow none, flat accent-hover, antialiased;
+  Open camera now same wide yellow pill with camera icon + label.
+  Torch/cancel icons unaffected (never .primary), svg display:block.
+  Cache-bust ?v=2026-12-18h. Tests 147/147.
