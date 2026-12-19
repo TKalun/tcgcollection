@@ -1139,3 +1139,10 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   selection gradient (var(--selection-bg)) with cream ink, camera
   icon + label. Auto-open/cancel/denied behavior unchanged.
   Cache-bust ?v=2026-12-18i. Tests 147/147.
+- Oval shutter fix (2026-12-18 night, Thomas: "the take photo
+  button is oval on mobile"): the phone media query overrode the
+  shutter to flex:1 1 auto (leftover from the wide-pill layout),
+  stretching the 80px disc wide. Mobile override now flex:0 0 80px;
+  shutter + torch/cancel also get flex-shrink:0, aspect-ratio:1,
+  box-sizing:border-box. Row total 48+80+48+gaps fits 320px.
+  Cache-bust ?v=2026-12-18j.
