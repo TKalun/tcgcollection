@@ -128,6 +128,12 @@ test("UI: auto-download panel copy, progress bar, no download button/cancel", ()
   // above the sticky album bar.
   assert.doesNotMatch(html, /beta/i);
   assert.doesNotMatch(app, /beta/i);
+  // Thomas 2026-12-18: Scan page heading + match note removed altogether;
+  // camera stage sits at the panel top with no leftover gap.
+  assert.doesNotMatch(html, /Scan cards/);
+  assert.doesNotMatch(html, /Matches are suggestions to verify against your card/);
+  assert.doesNotMatch(html, /scanHeading/);
+  assert.match(css, /\.scan-stage\{[^}]*margin:0 auto;/);
   const order = ['id="scanStatus"', 'class="scan-download-bottom"',
     'id="scanIndexBar"', 'id="scanEmbedPanel"', 'class="scan-reset-bar"']
     .map((s) => html.indexOf(s));
