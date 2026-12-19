@@ -1622,7 +1622,14 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 @media (max-width:900px){
   .scan-stage{max-width:520px}
 }
-.info-notes{max-width:92ch}
+.info-notes{max-width:92ch; margin-inline:auto}
+/* Desktop Info: two panel columns fill the wrap instead of one
+   92ch column hugging the left with empty space on the right
+   (Thomas screenshot, 2026-12-19). Mobile/tablet unchanged. */
+@media (min-width:981px){
+  #infoPage{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start}
+  #infoPage .info-notes{max-width:none; margin:0}
+}
 .info-notes p{color:var(--muted); font-size:14px; margin:0 0 10px}
 .info-notes ul{margin:0 0 10px; padding-left:20px; display:grid; gap:6px}
 .info-notes li{color:var(--muted); font-size:14px}
