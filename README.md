@@ -1349,3 +1349,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   scrolls to page top (sticky search offset natural, first set
   fully visible mobile/desktop). Cache-bust ?v=2026-12-19k.
   No D1 writes.
+
+### Explore: infinite scroll replaces Show more (2026-12-19)
+- Thomas: auto-show more cards when the bottom is reached instead of
+  a button. Explore set view/search (the only paginated card surface;
+  Portfolios renders all its cards) now uses an IntersectionObserver
+  sentinel with 700px rootMargin prefetch, 48 cards/page.
+- Append-only tile insertion (existing images/DOM untouched, scroll
+  preserved), duplicate-load guard, generation guard so a filter
+  change mid-load can't append stale results, offset advances by raw
+  page size only after success (failed page retries via a Try again
+  button, never skipped), Show more button remains only as the
+  no-IntersectionObserver fallback. Re-entering Explore no longer
+  re-appends the current page. Cache-bust ?v=2026-12-19l.
+  No D1 writes.

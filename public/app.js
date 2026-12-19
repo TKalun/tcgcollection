@@ -23,7 +23,7 @@ const state = {
   sortKey: 'name', sortDir: 1,
   fx: { ...FALLBACK_FX },
   currency: 'USD',
-  catalogue: { mode: 'gallery', sets: [], setsLoadedFor: undefined, rarities: [], cards: [], total: 0, offset: 0, groupId: null, setInfo: null, loading: false },
+  catalogue: { mode: 'gallery', sets: [], setsLoadedFor: undefined, rarities: [], cards: [], total: 0, offset: 0, groupId: null, setInfo: null, loading: false, loadingMore: false, loadError: false, generation: 0, loaded: false, observer: null, sentinelVisible: false },
   insightIds: new Set(), insightTouched: false, insightStat: 'value', insightData: null, insightLoading: false,
   marketData: null, marketLoading: false,
   scan: [], scanSeq: 0, scanOpenId: null, scanResults: [],
@@ -590,25 +590,94 @@ function catalogueFiltersActive() {
     $('catalogueRarity').value ||
     $('catalogueMinRaw').value || $('catalogueMaxRaw').value || state.catalogue.groupId);
 }
+const CATALOGUE_PAGE_SIZE = 48;
+function catalogueHasMore() {
+  return state.catalogue.mode !== 'gallery' &&
+    state.catalogue.offset < state.catalogue.total;
+}
+function renderCatalogueMore() {
+  const row = $('catalogueMoreRow');
+  if (!row) return;
+  const cat = state.catalogue;
+  if (cat.mode === 'gallery' || !catalogueHasMore()) {
+    row.innerHTML = '';
+    cat.sentinelVisible = false;
+    return;
+  }
+  if (cat.loadingMore) {
+    row.innerHTML = '<span class="catalogue-loading" role="status">Loading more cards…</span>' +
+      '<span class="catalogue-sentinel" id="catalogueSentinel" aria-hidden="true"></span>';
+  } else if (cat.loadError) {
+    row.innerHTML = '<span>Couldn’t load more cards.</span>' +
+      '<button type="button" data-action="catalogue-more">Try again</button>' +
+      '<span class="catalogue-sentinel" id="catalogueSentinel" aria-hidden="true"></span>';
+  } else if (typeof IntersectionObserver === 'undefined') {
+    // Accessible fallback for browsers without IntersectionObserver.
+    row.innerHTML = '<button type="button" data-action="catalogue-more">Show more</button>';
+    return;
+  } else {
+    row.innerHTML = '<span class="catalogue-sentinel" id="catalogueSentinel" aria-hidden="true"></span>';
+  }
+  observeCatalogueSentinel();
+}
+function observeCatalogueSentinel() {
+  const sentinel = $('catalogueSentinel');
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+  if (!state.catalogue.observer) {
+    state.catalogue.observer = new IntersectionObserver((entries) => {
+      state.catalogue.sentinelVisible = entries.some((e) => e.isIntersecting);
+      if (state.catalogue.sentinelVisible) loadMoreCatalogue();
+    }, { rootMargin: '700px 0px' });
+  }
+  // Re-observing after each append gives a fresh initial callback, so a
+  // short page (or a page client-filtered to few cards) keeps filling
+  // until the sentinel leaves the prefetch zone or results run out.
+  state.catalogue.observer.disconnect();
+  state.catalogue.observer.observe(sentinel);
+}
+function loadMoreCatalogue() {
+  const cat = state.catalogue;
+  if (cat.loading || cat.loadingMore || cat.loadError || !catalogueHasMore()) return;
+  if (document.body.dataset.page !== 'catalogue') return;
+  loadCataloguePage(false);
+}
 async function loadCatalogue(reset) {
-  if (state.catalogue.loading) return;
-  state.catalogue.loading = true;
+  if (!reset) {
+    // Entering Explore again: keep already-loaded cards and scroll state;
+    // just re-arm the sentinel (it may immediately prefetch the next page).
+    if (state.catalogue.loaded) { renderCatalogueMore(); return; }
+    reset = true;
+  }
+  return loadCataloguePage(true);
+}
+async function loadCataloguePage(reset) {
+  const cat = state.catalogue;
+  if (!reset && (cat.loading || cat.loadingMore)) return;
+  const generation = reset ? ++cat.generation : cat.generation;
+  if (reset) {
+    cat.offset = 0; cat.cards = []; cat.total = 0;
+    cat.loadError = false; cat.loadingMore = false; cat.sentinelVisible = false;
+  } else {
+    cat.loadingMore = true;
+    renderCatalogueMore();
+  }
+  cat.loading = true;
   try {
     await Promise.all([loadSets(), loadRarities()]);
+    if (generation !== cat.generation) return;
     updateFilterBadge('catalogue', [$('catalogueSet').value,
       $('catalogueRarity').value, $('catalogueMinRaw').value, $('catalogueMaxRaw').value].filter(Boolean).length);
     if (!catalogueFiltersActive()) {
-      state.catalogue.mode = 'gallery';
-      state.catalogue.cards = [];
+      cat.mode = 'gallery';
+      cat.cards = []; cat.total = 0; cat.offset = 0; cat.loaded = true;
       renderSetGallery();
       return;
     }
-    if (reset) { state.catalogue.offset = 0; state.catalogue.cards = []; }
     // Resolve the set text to a group where it clearly names one set.
-    let groupId = state.catalogue.groupId;
+    let groupId = cat.groupId;
     const setText = $('catalogueSet').value.trim().toLowerCase();
     if (!groupId && setText) {
-      const matches = state.catalogue.sets.filter((s) => searchTokensMatch(setText, [s.name]));
+      const matches = cat.sets.filter((s) => searchTokensMatch(setText, [s.name]));
       if (matches.length === 1) groupId = matches[0].group_id;
     }
     const params = new URLSearchParams();
@@ -620,18 +689,35 @@ async function loadCatalogue(reset) {
     if (min != null) params.set('min', min);
     if (max != null) params.set('max', max);
     if (state.currentId) params.set('portfolioId', state.currentId);
-    params.set('limit', 48);
-    params.set('offset', state.catalogue.offset);
+    params.set('limit', CATALOGUE_PAGE_SIZE);
+    params.set('offset', cat.offset);
     const data = await apiGet(`/api/catalogue/search?${params}`);
-    let cards = data.cards || [];
+    if (generation !== cat.generation) return;
+    const rawCards = data.cards || [];
+    let cards = rawCards;
     if (!groupId && setText) cards = cards.filter((c) => searchTokensMatch(setText, [c.set_name]));
-    state.catalogue.cards = reset ? cards : [...state.catalogue.cards, ...cards];
-    state.catalogue.total = data.total != null ? data.total : state.catalogue.cards.length;
-    state.catalogue.mode = state.catalogue.groupId ? 'set' : 'search';
-    renderCatalogueCards();
+    const previousCount = cat.cards.length;
+    cat.cards = reset ? cards : [...cat.cards, ...cards];
+    cat.total = data.total != null ? data.total : cat.offset + rawCards.length;
+    // Advance by the raw page size, not the client-filtered count, and
+    // only after success — a failed page is retried, never skipped.
+    cat.offset += rawCards.length;
+    if (!rawCards.length) cat.total = Math.min(cat.total, cat.offset);
+    cat.mode = cat.groupId ? 'set' : 'search';
+    cat.loaded = true;
+    cat.loadError = false;
+    renderCatalogueCards(reset ? null : cards, previousCount);
   } catch (e) {
-    $('catalogueStatus').textContent = e.message;
-  } finally { state.catalogue.loading = false; }
+    if (generation !== cat.generation) return;
+    if (reset) $('catalogueStatus').textContent = e.message;
+    else { cat.loadError = true; renderCatalogueMore(); }
+  } finally {
+    if (generation === cat.generation) {
+      cat.loading = false;
+      cat.loadingMore = false;
+      if (!reset && !cat.loadError) renderCatalogueMore();
+    }
+  }
 }
 function renderSetGallery() {
   const el = $('catalogueResults');
@@ -639,6 +725,8 @@ function renderSetGallery() {
   $('catalogueSetBackBar').hidden = true;
   $('catalogueSetHead').hidden = true;
   $('catalogueMoreRow').innerHTML = '';
+  state.catalogue.sentinelVisible = false;
+  if (state.catalogue.observer) state.catalogue.observer.disconnect();
   const sets = state.catalogue.sets;
   if (!sets.length) {
     el.innerHTML = '<div class="empty"><h2>No sets yet</h2><p>The catalogue has not been loaded yet — check back after the first sync.</p></div>';
@@ -660,7 +748,7 @@ function renderSetGallery() {
     : 'Create a portfolio to track set progress.';
   $('catalogueStatus').textContent = '';
 }
-function renderCatalogueCards() {
+function renderCatalogueCards(appendedCards, previousCount) {
   const el = $('catalogueResults');
   el.className = 'catalogue-results';
   const inSet = state.catalogue.mode === 'set' && state.catalogue.setInfo;
@@ -678,14 +766,20 @@ function renderCatalogueCards() {
 
   if (!state.catalogue.cards.length) {
     el.innerHTML = '<div class="empty"><h2>No cards found</h2><p>Try a different name, set, number or filter.</p></div>';
+  } else if (appendedCards && previousCount > 0 &&
+      el.querySelectorAll('.catalogue-item').length === previousCount) {
+    // Append only the new tiles: existing images/DOM stay put, so scroll
+    // position and already-loaded thumbnails are untouched.
+    if (appendedCards.length) {
+      el.insertAdjacentHTML('beforeend', appendedCards.map((c) => cardTile(c, 'catalogue')).join(''));
+    }
   } else {
     el.innerHTML = state.catalogue.cards.map((c) => cardTile(c, 'catalogue')).join('');
   }
   $('catalogueCount').textContent = state.catalogue.total
     ? `Showing ${state.catalogue.cards.length} of ${state.catalogue.total} cards${state.currentId ? ` — quantities are in ${currentPortfolio()?.name || 'the current portfolio'}` : ''}`
     : '';
-  $('catalogueMoreRow').innerHTML = state.catalogue.cards.length < state.catalogue.total
-    ? '<button type="button" data-action="catalogue-more">Show more</button>' : '';
+  renderCatalogueMore();
   $('catalogueStatus').textContent = state.currentId ? '' : 'No portfolio yet — create one from the Portfolios drawer to add cards.';
 }
 function openSet(groupId) {
@@ -3195,8 +3289,9 @@ async function onActionClick(e) {
       break;
     }
     case 'catalogue-more':
-      state.catalogue.offset += 48;
-      loadCatalogue(false);
+      // Retry after an error, or the no-IntersectionObserver fallback.
+      state.catalogue.loadError = false;
+      loadMoreCatalogue();
       break;
     case 'open-detail': openDetail(id, t.dataset.context); break;
     case 'close-detail': closeDetail(); break;

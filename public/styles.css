@@ -675,6 +675,8 @@ body.drawer-open{overflow:hidden}
 .close-label{display:none}
 .empty{background:var(--panel); border:1px dashed var(--line); border-radius:var(--radius); padding:28px 18px; text-align:center; color:var(--muted)}
 .more-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; color:var(--muted)}
+.catalogue-sentinel{display:block; width:100%; height:1px}
+.catalogue-loading{font-size:14px; color:var(--muted)}
 .pricing-note a{color:var(--gold-text)}
 .detail-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:20; display:none}
 .detail-backdrop.open{display:block; animation:backdrop-in .25s ease-out}
