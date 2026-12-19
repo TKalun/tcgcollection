@@ -190,7 +190,7 @@ test("UI: scanner data auto-downloads, no download button", () => {
   // Triggers: idle prefetch after sign-in + every Scan-page open (retry).
   assert.match(app, /prefetchScanIndex\(\);/);
   assert.match(app, /requestIdleCallback/);
-  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); \}/);
+  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); autoStartCamera\(\); \}/);
   // Single-flight, quiet preparing/error states, no modal.
   assert.match(app, /state\.scanIndexPromise/);
   assert.match(app, /Preparing scanner…/);

@@ -48,6 +48,9 @@ const state = {
     showcaseUrl: '', showcase: null, showcaseSelected: new Set(), showcaseIncomplete: null, showcaseError: null },
   cameraStream: null,
   cameraTrack: null, cameraTorchOn: false, sharpnessTimer: null,
+  cameraStarting: false, // a getUserMedia call is in flight (single-flight)
+  cameraStartToken: null, // invalidated on stop/leave so a late stream is dropped
+  cameraAutoOff: false, // Cancel/denied this Scan visit: no auto-reopen until re-entry
 };
 
 function esc(s) {
@@ -1761,14 +1764,24 @@ function cameraFocusHint(track) {
   if (caps.pointsOfInterest) return 'Tap the card to focus.';
   return 'If it looks blurry, move the phone back a little and hold steady — or use Use phone camera app, which focuses best.';
 }
-async function startCamera() {
+async function startCamera(opts = {}) {
+  if (state.cameraStream || state.cameraStarting) return; // already on / starting
+  if (opts.auto && state.cameraAutoOff) return; // cancelled/denied this visit
+  if (!opts.auto) state.cameraAutoOff = false; // manual Open camera re-arms
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    state.cameraAutoOff = true;
     scanStatus('In-page camera is not available here — use Use phone camera app or Upload a photo.', true);
     return;
   }
+  const token = {};
+  state.cameraStartToken = token;
+  state.cameraStarting = true;
+  const stale = () => state.cameraStartToken !== token
+    || document.body.dataset.page !== 'scan';
+  let stream = null;
   try {
     try {
-      state.cameraStream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
           width: { ideal: 1920 }, height: { ideal: 1080 },
@@ -1776,21 +1789,28 @@ async function startCamera() {
         },
         audio: false,
       });
-    } catch {
+    } catch (e) {
+      // Permission denied: no second attempt (would just re-prompt/fail).
       // Older/stricter browsers reject the ideal set; plain rear camera
       // still beats no camera.
-      state.cameraStream = await navigator.mediaDevices.getUserMedia({
+      if (stale() || (e && e.name === 'NotAllowedError')) throw e;
+      stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' }, audio: false,
       });
     }
+    if (stale()) { // left Scan / cancelled while the prompt was up
+      stream.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    state.cameraStream = stream;
     const video = $('scanVideo');
-    video.srcObject = state.cameraStream;
+    video.srcObject = stream;
     video.hidden = false;
     $('scanPlaceholder').hidden = true;
     $('scanStartCamera').hidden = true;
     $('scanCapture').hidden = false;
     $('scanStopCamera').hidden = false;
-    const track = state.cameraStream.getVideoTracks()[0] || null;
+    const track = stream.getVideoTracks()[0] || null;
     state.cameraTrack = track;
     state.cameraTorchOn = false;
     const caps = track && track.getCapabilities ? track.getCapabilities() : {};
@@ -1805,19 +1825,50 @@ async function startCamera() {
     if (track && Object.keys(advanced).length) {
       try { await track.applyConstraints({ advanced: [advanced] }); } catch { /* keep defaults */ }
     }
+    if (stale()) { stopCamera(); return; }
     const torchBtn = $('scanTorch');
     torchBtn.hidden = !caps.torch;
     torchBtn.setAttribute('aria-pressed', 'false');
     await video.play().catch(() => {});
+    if (stale()) { stopCamera(); return; }
     const settings = track && track.getSettings ? track.getSettings() : {};
     const res = settings.width && settings.height ? ` (${settings.width}×${settings.height})` : '';
     scanStatus(`Line the card itself (not the sleeve/toploader edges) up inside the yellow corners${res}. ${cameraFocusHint(track)} Watch the sharpness label, then tap Take photo.`);
     startSharpnessMeter();
   } catch (e) {
-    scanStatus('Camera could not be opened — use Use phone camera app or Upload a photo instead.', true);
+    if (!stale()) {
+      // Denied/unavailable: plain error, manual buttons stay as fallback,
+      // and auto-start does not retry until the next Scan entry.
+      state.cameraAutoOff = true;
+      $('scanStartCamera').hidden = false;
+      scanStatus('Camera could not be opened — use Use phone camera app or Upload a photo instead.', true);
+    }
+  } finally {
+    if (state.cameraStartToken === token) {
+      state.cameraStartToken = null;
+      state.cameraStarting = false;
+    }
   }
 }
+/* Auto-open on Scan entry (Thomas, 2026-12-18). First visit triggers the
+   browser permission prompt; once granted it just opens. Cancel or a
+   denial suppresses auto-open for the rest of that visit only. */
+function autoStartCamera() {
+  if (!state.user || document.body.dataset.page !== 'scan') return;
+  startCamera({ auto: true });
+}
+function cancelCamera() {
+  state.cameraAutoOff = true;
+  stopCamera();
+  scanStatus('Camera closed. Tap Open camera to reopen it.');
+}
+function leaveScanCamera() {
+  stopCamera();
+  state.cameraAutoOff = false; // next Scan entry auto-opens again
+}
 function stopCamera() {
+  state.cameraStartToken = null; // drop any in-flight getUserMedia result
+  state.cameraStarting = false;
   stopSharpnessMeter();
   if (state.cameraStream) state.cameraStream.getTracks().forEach((t) => t.stop());
   state.cameraStream = null;
@@ -2576,12 +2627,12 @@ function route() {
     else a.removeAttribute('aria-current');
   });
   placeSelectionBar(page);
-  if (page !== 'scan') stopCamera();
+  if (page !== 'scan') leaveScanCamera();
   if (!state.user) return;
   if (page === 'catalogue') loadCatalogue(false);
   if (page === 'statistics') loadInsight();
   if (page === 'market') loadMarket();
-  if (page === 'scan') { renderScanAlbum(); ensureScanIndex(); }
+  if (page === 'scan') { renderScanAlbum(); ensureScanIndex(); autoStartCamera(); }
 }
 
 /* ---------- preferences ---------- */
@@ -2665,7 +2716,7 @@ function bindEvents() {
   $('logoutBtn').addEventListener('click', async () => {
     try { await apiPost('/api/auth/logout'); } catch { /* still show the gate */ }
     state.user = null;
-    closeDrawer(); closeDetail(); closeScanSheet(); stopCamera();
+    closeDrawer(); closeDetail(); closeScanSheet(); leaveScanCamera();
     showAuthGate();
   });
 
@@ -2758,11 +2809,11 @@ function bindEvents() {
 
   // Scan
   renderScanEmbedPanel();
-  $('scanStartCamera').addEventListener('click', startCamera);
+  $('scanStartCamera').addEventListener('click', () => startCamera());
   $('scanCapture').addEventListener('click', capturePhoto);
   $('scanTorch').addEventListener('click', toggleTorch);
   $('scanStage').addEventListener('click', tapToFocus);
-  $('scanStopCamera').addEventListener('click', () => { stopCamera(); scanStatus('Camera closed.'); });
+  $('scanStopCamera').addEventListener('click', cancelCamera);
   $('scanCameraAppBtn').addEventListener('click', () => $('scanCaptureInput').click());
   $('scanUploadBtn').addEventListener('click', () => $('scanUploadInput').click());
   $('scanCaptureInput').addEventListener('change', (e) => handleScanFile(e.target));
@@ -2785,7 +2836,7 @@ function bindEvents() {
   $('scanResetNo').addEventListener('click', () => { $('scanResetConfirm').hidden = true; });
   $('scanResetYes').addEventListener('click', () => {
     $('scanResetConfirm').hidden = true;
-    resetScan('Album cleared. Tap Open camera, or use Use phone camera app / Upload a photo.');
+    resetScan('Album cleared.');
   });
   $('scanAddAllBtn').addEventListener('click', () => {
     if (!state.portfolios.length) { scanStatus('Create a portfolio first — open the Portfolios drawer.', true); return; }
