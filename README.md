@@ -1099,3 +1099,21 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   left, wide yellow Take photo pill with camera icon centre, small
   round ✕ cancel right; 48px icon buttons, 56px pill.
   Cache-bust ?v=2026-12-18g. Tests 147/147.
+
+### Cron Worker deployed (2026-12-18 night BC)
+- Thomas approved deploying now. Timing fix first: schedule moved
+  23:45 UTC -> 03:00 UTC (20:00 BC, after interim ~19:25 BC sync and
+  production 23:30 UTC Actions sync); snapshot day = sync_state
+  prices_updated_on, stale = prices predate expected BC date.
+- Handler extracted to standalone src/cron.js (wrangler.cron.toml
+  main); src/worker.js imports shared valuation SQL + handler;
+  build-bundle inlines cron.js. Tests 147/147.
+- Deployed Worker kalun-tcg-cron via Cloudflare connector: D1 binding
+  DB -> kalun-tcg, cron "0 3 * * *", workers.dev subdomain disabled.
+  First automatic run 2026-12-19 20:00 BC (schedule created after
+  2026-12-18 20:00 BC slot).
+- Seeded 2026-12-18 snapshot manually (same INSERT..SELECT):
+  1-5 $254.43, 5-10 $414.72, 10-50 $1,983.02, 50+ $895.41,
+  missing $3,663.73; verified vs portfolio totals. sync_stale=0;
+  last_cron_at left unset until first automatic run. No Dec 16-17
+  backfill (not confirmed).

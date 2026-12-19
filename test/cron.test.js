@@ -43,22 +43,22 @@ async function runCron(env, iso) {
 }
 
 test("cron snapshots condition-adjusted portfolio value, idempotent", async () => {
-  const { db, env } = makeEnv("2026-12-17");
-  await runCron(env, "2026-12-17T23:45:00Z");
-  await runCron(env, "2026-12-17T23:45:00Z"); // rerun overwrites, no dup
+  const { db, env } = makeEnv("2026-12-18");
+  await runCron(env, "2026-12-19T03:00:00Z");
+  await runCron(env, "2026-12-19T03:00:00Z"); // rerun overwrites, no dup
   const rows = db.prepare(
     "SELECT portfolio_id, day, value_usd FROM portfolio_value_history").all();
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].day, "2026-12-17");
+  assert.equal(rows[0].day, "2026-12-18"); // prices_updated_on, not UTC run date
   assert.equal(rows[0].value_usd, 17); // 2 x $10 x LP 0.85
   const stale = db.prepare(
     "SELECT value FROM sync_state WHERE key='sync_stale'").get();
   assert.equal(stale.value, "0");
 });
 
-test("cron flags stale sync when prices are older than yesterday", async () => {
-  const { db, env } = makeEnv("2026-12-14");
-  await runCron(env, "2026-12-17T23:45:00Z");
+test("cron flags stale sync when prices predate expected BC date", async () => {
+  const { db, env } = makeEnv("2026-12-16");
+  await runCron(env, "2026-12-19T03:00:00Z");
   const stale = db.prepare(
     "SELECT value FROM sync_state WHERE key='sync_stale'").get();
   assert.equal(stale.value, "1");
