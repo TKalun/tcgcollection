@@ -1460,3 +1460,15 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   sticky current strip, Progress/Set Value tile labels, sticky
   All-sets back bar, collapsing matched import list.
 - Cache-bust ?v=2026-12-19s. No D1 writes.
+
+### Insight Top holdings mobile row fix (2026-12-19)
+- Thomas screenshot: Top holdings name column collapsed, thumbnail
+  overlapped set text. Root cause: the mobile movers rule
+  `.change-thumb{display:block}` was unscoped, un-dissolving the
+  rank+thumbnail wrapper on every .top-card row and shifting Top
+  holdings children into the wrong grid tracks (name in the 38px
+  thumbnail column). Scoped to `.change-card .change-thumb`;
+  `.change-main` min-width:0 at all widths; Raw label+amount inline
+  flex; name/set wrap break-word not anywhere. Movers, Compare,
+  Sets, Market and scan match rows checked for the same pattern.
+  Cache-bust ?v=2026-12-19t. No D1 writes.

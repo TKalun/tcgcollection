@@ -59,3 +59,17 @@ test("compact: settled decisions kept", () => {
   assert.match(app, /\$\{chosen \? '' : scanFinishHintHtml\(c\)\}/); // chosen: no hint
   assert.match(html, /Also: Reverse Holofoil/); // Info matches
 });
+
+test("compact regression: Top holdings row grid not shifted by movers thumb rule", () => {
+  // .change-thumb is display:contents so rank+thumb are separate grid
+  // columns in Top holdings; only movers (.change-card) may un-dissolve
+  // it into the rank-badge box. A bare mobile .change-thumb rule put
+  // the name column into the 38px thumbnail track (Thomas screenshot).
+  assert.match(css, /\.change-thumb\{display:contents\}/);
+  assert.match(css, /\.change-card \.change-thumb\{display:block; position:relative; width:40px\}/);
+  assert.doesNotMatch(css, /(^|\n)\s*\.change-thumb\{display:block/);
+  assert.match(css, /\.top-card\{grid-template-columns:24px 38px minmax\(0,1fr\) auto;/);
+  assert.match(css, /\.change-main\{min-width:0\}/);
+  assert.match(css, /\.top-card \.top-market\{display:flex;/); // Raw label + amount inline
+  assert.doesNotMatch(css, /\.top-card strong\{[^}]*overflow-wrap:anywhere/);
+});
