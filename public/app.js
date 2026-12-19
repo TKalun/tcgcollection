@@ -1276,7 +1276,7 @@ function ensureScanIndex() {
   // Opening Scan also starts the enhanced scanner (download if needed,
   // then the heavy model start — deferred until here so other pages
   // never pay for it); a previous failure retries here.
-  if (document.body.dataset.page === 'scan') ensureScanEmbed(true);
+  if (document.body.dataset.page === 'scan') { ensureScanEmbed(true); ensureScanOcr(true); }
   if (!window.ScanMatch || !state.user) return Promise.resolve();
   if (state.scanIndex.status === 'ready') { scanIndexBar(); return Promise.resolve(); }
   if (state.scanIndexPromise) return state.scanIndexPromise;
@@ -1323,7 +1323,7 @@ function prefetchScanIndex() {
   // The heavy start (runtime + models + index decode) waits until
   // Scan opens; running it here froze the site on mobile
   // (2026-12-18). Failure is silent here; opening Scan retries.
-  const run = async () => { await ensureScanIndex(); ensureScanEmbed(false); };
+  const run = async () => { await ensureScanIndex(); await ensureScanEmbed(false); ensureScanOcr(false); };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 1500);
 }
@@ -1336,7 +1336,7 @@ function prefetchScanIndex() {
    other pages stay responsive. (2) start — only when Scan opens:
    runtime + model sessions + index decode, chunked/yielded in
    scan-embed.js. Cached files restore silently; only a
-   missing/evicted/newer bundle actually transfers (~48 MB).
+   missing/evicted/newer bundle actually transfers (~55 MB).
    One exception: if the browser's data saver is explicitly on
    (navigator.connection.saveData) the download pauses with a quiet
    note instead of spending metered data against that setting;
@@ -1394,7 +1394,7 @@ function renderScanEmbedPanel() {
   } else if (se.status === 'downloaded') {
     status.textContent = 'Enhanced scanner downloaded — it starts when you open Scan. The standard scanner still works meanwhile.';
   } else if (se.status === 'paused') {
-    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~48 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
+    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~55 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
   } else if (se.status === 'error') {
     status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. It retries automatically next time you open Scan (Wi-Fi is best).';
   } else {
@@ -1505,6 +1505,49 @@ function ensureScanEmbed(activate) {
   })();
   return state.scanEmbedPromise;
 }
+/* Number/symbol tie-breaker (scan-ocr.js): reads the card number
+   (Tesseract worker) and set-symbol shape from the straightened card
+   and re-ranks the scanner's top-5 only on a unique confident read.
+   Downloads in the background behind the enhanced scanner (~7 MB,
+   data-saver respected), worker starts on Scan open, matches sheet
+   shows immediately and re-ranks when the read lands. Never
+   auto-adds; weak/absent reads change nothing and show nothing. */
+let scanOcrPromise = null;
+function ensureScanOcr(activate) {
+  if (!window.ScanOcr || !state.user) return Promise.resolve();
+  if (ScanOcr.isReady()) return Promise.resolve();
+  if (scanOcrPromise) return scanOcrPromise;
+  if (scanEmbedDataSaverOn()) return Promise.resolve();
+  scanOcrPromise = (activate ? ScanOcr.init() : ScanOcr.ensureDownloaded())
+    .catch(() => { /* silent: tie-breaker is optional, Scan retries */ })
+    .finally(() => { scanOcrPromise = null; });
+  return scanOcrPromise;
+}
+async function tieBreakScanEntry(entry, cardCanvas) {
+  if (!window.ScanOcr || !cardCanvas || !entry.candidates ||
+      entry.candidates.length < 2 || entry.card) return;
+  const distinct = new Set(entry.candidates.map((c) => `${c.number}|${c.set_name}`));
+  if (distinct.size < 2) return;
+  try {
+    await ensureScanOcr(true);
+    if (!ScanOcr.isReady() || entry.card) return;
+    const before = entry.candidates;
+    const texts = await ScanOcr.readNumberTexts(cardCanvas, before);
+    let result = ScanOcr.rerankCandidates(before, { ocrTexts: texts });
+    if (result.promoted === null) {
+      const symbolScores = await ScanOcr.symbolScoresFor(cardCanvas, before);
+      result = ScanOcr.rerankCandidates(before, { ocrTexts: texts, symbolScores });
+    }
+    if (entry.candidates !== before || entry.card) return; // superseded
+    if (result.promoted === null) return;
+    entry.candidates = result.order.map((i) => before[i]);
+    entry.scanBadges = new Map();
+    result.badges.forEach((label, i) =>
+      entry.scanBadges.set(before[i].product_id, label));
+    renderScanAlbum();
+    if (state.scanOpenId === entry.id) renderScanSheet(entry);
+  } catch { /* tie-breaker failure is silent by design */ }
+}
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
     card: null, condition: 'NM', candidates: null, confidence: null, identifying: false,
@@ -1534,7 +1577,7 @@ function hashScanMatches(img, cropRect) {
   return { matches, confidence: ScanMatch.confidenceFor(matches), source: 'hash' };
 }
 async function embedScanMatches(img, cropRect) {
-  const raw = await ScanEmbed.identify(img, cropRect);
+  const raw = await ScanEmbed.identify(img, cropRect, { wantCardCanvas: true });
   const seen = new Set();
   const matches = (raw || []).filter((m) => m && Number.isInteger(m.product_id)
     && !seen.has(m.product_id) && seen.add(m.product_id)).slice(0, 5);
@@ -1549,7 +1592,7 @@ async function embedScanMatches(img, cropRect) {
         ? { level: 'likely', label: 'Possible enhanced match — check set, number and finish' }
         : { level: 'unsure', label: 'Not sure — check the matches against your card' };
   }
-  return { matches, confidence, source: 'enhanced' };
+  return { matches, confidence, source: 'enhanced', cardCanvas: raw.cardCanvas || null };
 }
 async function identifyScanEntry(entry) {
   // Enhanced primary once downloaded; hash is the instant default and
@@ -1593,6 +1636,7 @@ async function identifyScanEntry(entry) {
       scanStatus(['unsure', 'none', 'low'].includes(entry.confidence?.level)
         ? 'Not sure about that one — check the matches, or retake: fill the yellow corners, tap the card to focus, wait for Sharp, and tilt slightly to kill sleeve glare.'
         : `Possible match: ${entry.candidates[0].name} — tap the scan and tap Use this to confirm. Check set, number and finish.`);
+      if (result.cardCanvas) tieBreakScanEntry(entry, result.cardCanvas);
     } else if (!entry.card) {
       scanStatus('No confident match — retake closer and sharper (fill the corners, tap to focus, wait for Sharp, tilt to avoid glare), or search by name.', true);
     }
@@ -1714,6 +1758,7 @@ function scanResultsHtml(entry, list, isCandidate) {
         <div class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', c.variant || ''].filter(Boolean).join(' · '))}</span></div>
         <div class="scan-market-price"><span>Market</span><strong>${money(c.market_usd)}</strong></div></div>
       <span class="scan-match-side">
+        ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}
         <button type="button" class="scan-use-btn" data-action="scan-use" data-id="${c.product_id}" ${chosen ? 'disabled' : ''}>${chosen ? '✓ Chosen' : 'Use this'}</button>
       </span></div>`;

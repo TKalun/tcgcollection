@@ -108,7 +108,7 @@ test("scan-embed: built-in manifest without KV; missing KV file is 503", async (
 /* ---------- Scan page auto-download panel ---------- */
 test("UI: auto-download panel copy, progress bar, no download button/cancel", () => {
   assert.match(html, /id="scanEmbedPanel"/);
-  assert.match(html, /Enhanced scanner — downloads automatically once \(~48 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards\./);
+  assert.match(html, /Enhanced scanner — downloads automatically once \(~55 MB, best on Wi-Fi\), then stays cached on this device\. Better on sleeved\/toploader cards, and checks the card number and set symbol/);
   // Thomas 2026-12-18: auto download — no tap-to-download gate.
   assert.doesNotMatch(html, /scanEmbedDownload/);
   assert.doesNotMatch(html, /Download enhanced scanner/);
@@ -156,7 +156,7 @@ test("Info page: opencollect Apache-2.0 + onnxruntime-web MIT, auto-download, on
   assert.match(html, /Apache License 2\.0/);
   assert.match(html, /ONNX Runtime Web/);
   assert.match(html, /MIT License/);
-  assert.match(html, /downloads automatically once after sign-in — ~48 MB, best on Wi-Fi — and is cached on your device/);
+  assert.match(html, /downloads automatically once after sign-in — ~55 MB including the card-number reader, best on Wi-Fi — and is cached on your device/);
   assert.match(html, /matching still runs entirely on-device and photos are never uploaded/);
   assert.doesNotMatch(html, /optional enhanced scanner/i);
 });
@@ -169,13 +169,13 @@ test("flow: auto-downloads idle after sign-in (hash first) and on Scan open", ()
   assert.ok(setItems.every((s) => /kalun-theme|kalun-currency/.test(s)),
     setItems.join(" | "));
   // Idle prefetch after sign-in: hash index first, then enhanced.
-  assert.match(app, /const run = async \(\) => \{ await ensureScanIndex\(\); ensureScanEmbed\(false\); \};/);
+  assert.match(app, /const run = async \(\) => \{ await ensureScanIndex\(\); await ensureScanEmbed\(false\); ensureScanOcr\(false\); \};/);
   assert.match(app, /requestIdleCallback\(run, \{ timeout: 5000 \}\)/);
   assert.match(app, /prefetchScanIndex\(\);/);
   // Opening Scan starts it (download if needed, then heavy start) —
   // cached restore, or retry after failure. Idle prefetch must NOT
   // activate: that froze mobile (2026-12-18).
-  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) ensureScanEmbed\(true\);/);
+  assert.match(app, /if \(document\.body\.dataset\.page === 'scan'\) \{ ensureScanEmbed\(true\); ensureScanOcr\(true\); \}/);
   assert.doesNotMatch(app, /ensureScanEmbed\(\);/);
   assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); autoStartCamera\(\); \}/);
 });
@@ -183,7 +183,7 @@ test("flow: auto-downloads idle after sign-in (hash first) and on Scan open", ()
 test("flow: browser data saver pauses the auto-download with a quiet note", () => {
   assert.match(app, /navigator\.connection && navigator\.connection\.saveData/);
   assert.match(app, /if \(scanEmbedDataSaverOn\(\) && !state\.scanEmbed\.downloaded\) \{\s*\n\s*state\.scanEmbed\.status = 'paused';/);
-  assert.match(app, /data saver is on, so the ~48 MB download is waiting/);
+  assert.match(app, /data saver is on, so the ~55 MB download is waiting/);
   assert.match(app, /turn data saver off and reopen Scan/);
 });
 
@@ -211,7 +211,7 @@ test("flow: download fetches manifest, single-flight, progress + ready/error sta
 test("identify: enhanced primary, hash fallback on error/weak similarity", () => {
   assert.match(app, /const SCAN_EMBED_MIN_SIMILARITY = 0\.55/);
   assert.match(app, /if \(scanEmbedReady\(\)\) \{[\s\S]*?embedScanMatches\(img, entry\.cropRect\)/);
-  assert.match(app, /ScanEmbed\.identify\(img, cropRect\)/);
+  assert.match(app, /ScanEmbed\.identify\(img, cropRect, \{ wantCardCanvas: true \}\)/);
   assert.match(app, /ScanEmbed\.confidenceForEmbed\(matches\)/);
   // Weak (empty / low similarity / unsure level) falls back to hash,
   // keeping the enhanced candidates only when hash is unavailable.
