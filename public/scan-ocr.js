@@ -3,7 +3,8 @@
    produces the top-5, this module only re-ranks them when it reads a
    number that uniquely matches one candidate, or a set symbol that
    clearly favours one candidate's set. It never auto-adds, never
-   demotes on a weak/absent read, and shows nothing when unsure.
+   demotes on a weak/absent read; the sheet footer reports what
+   was read (or that it could not be read).
 
    OCR: Tesseract.js (Apache-2.0) in a Web Worker, eng best_int data,
    digit/letter/slash whitelist, single-line PSM on tight bottom-corner
@@ -164,6 +165,79 @@
     }
     return { order: order, promoted: promoted, badges: badges,
              numberScore: numberScore, symbolScore: symbolScore };
+  }
+
+
+  /* Readout for the matches-sheet footer (pure): what the tie-breaker
+     actually read, truthfully. Number: a unique candidate-matching
+     read shows that candidate's printed number; a non-matching slash
+     token shows only if it was read at least twice (one stray zone
+     read is garbage-prone); conflicting exact reads of different
+     numbers are ambiguous and show as unread. Symbol: only a
+     confident score with margin over a different-set candidate, and
+     only when it does not contradict a number read. Anything else
+     is null = "couldn't read". */
+  function tieBreakReadout(candidates, evidence, result) {
+    evidence = evidence || {};
+    result = result || rerankCandidates(candidates, evidence);
+    var number = null, numberCanon = null;
+    var bestNum = Math.max.apply(null, result.numberScore.concat([0]));
+    if (bestNum >= 2) {
+      var winners = candidates.filter(function (_, i) {
+        return result.numberScore[i] === bestNum;
+      });
+      var canons = [];
+      winners.forEach(function (c) {
+        var cn = canonicalNumber(c.number);
+        if (canons.indexOf(cn) === -1) canons.push(cn);
+      });
+      if (canons.length === 1) {
+        numberCanon = canons[0];
+        number = winners[0].number;
+      }
+    }
+    if (!number) {
+      var counts = {}, raw = {};
+      (evidence.ocrTexts || []).forEach(function (text) {
+        extractNumberTokens(text).forEach(function (tok) {
+          var cn = canonicalNumber(tok);
+          if (!/^\d{1,3}\/\d{1,3}$/.test(cn)) return;
+          var parts = cn.split("/").map(Number);
+          if (parts[1] < 10 || parts[0] > parts[1] * 2) return;
+          counts[cn] = (counts[cn] || 0) + 1;
+          if (!raw[cn]) raw[cn] = tok;
+        });
+      });
+      var ranked = Object.keys(counts).sort(function (a, b) {
+        return counts[b] - counts[a];
+      });
+      if (ranked.length && counts[ranked[0]] >= 2 &&
+          (ranked.length === 1 || counts[ranked[1]] < counts[ranked[0]])) {
+        numberCanon = ranked[0];
+        number = raw[ranked[0]];
+      }
+    }
+    var symbolSet = null, symbolUrl = null;
+    var scored = candidates.map(function (_, i) { return i; })
+      .filter(function (i) { return result.symbolScore[i] !== null; })
+      .sort(function (a, b) { return result.symbolScore[b] - result.symbolScore[a]; });
+    if (scored.length) {
+      var top = scored[0];
+      var runner = scored.find(function (i) {
+        return candidates[i].set_name !== candidates[top].set_name;
+      });
+      var margin = result.symbolScore[top] -
+        (runner === undefined ? 0 : result.symbolScore[runner]);
+      var contradictsNumber = numberCanon &&
+        canonicalNumber(candidates[top].number) !== numberCanon &&
+        result.numberScore[top] < bestNum;
+      if (result.symbolScore[top] >= 0.78 && margin >= 0.10 &&
+          !contradictsNumber) {
+        symbolSet = candidates[top].set_name;
+        symbolUrl = candidates[top].symbol_url || null;
+      }
+    }
+    return { number: number, symbolSet: symbolSet, symbolUrl: symbolUrl };
   }
 
   /* ---------------- zones (pure geometry) ----------------
@@ -539,6 +613,7 @@
     extractNumberTokens: extractNumberTokens,
     scoreCandidateNumber: scoreCandidateNumber,
     rerankCandidates: rerankCandidates,
+    tieBreakReadout: tieBreakReadout,
     numberZones: numberZones,
     symbolRegions: symbolRegions,
     maskFromAlpha: maskFromAlpha,
