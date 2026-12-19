@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026-12-17h">
+<link rel="stylesheet" href="styles.css?v=2026-12-18a">
 <script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body data-page="lists">
@@ -223,6 +223,18 @@
         <h2 id="scanHeading">Scan cards <span class="beta-badge">Beta</span></h2>
         <p class="scan-beta-note">Beta — matches are suggestions to verify against your card. Nothing is added until you tap Use this on a match.</p>
         <div class="scan-index-bar" id="scanIndexBar" role="status" aria-live="polite"></div>
+        <div class="scan-embed-panel" id="scanEmbedPanel">
+          <p class="scan-embed-title" id="scanEmbedTitle">Enhanced scanner (beta) — ~46–61 MB one-time download, best on Wi-Fi. Better on sleeved/toploader cards.</p>
+          <p class="scan-embed-note" id="scanEmbedNote">Optional: the standard scanner above works right away either way, and stays as the fallback. The enhanced scanner runs on this device — photos are still never uploaded.</p>
+          <div class="scan-embed-actions" id="scanEmbedActions">
+            <button type="button" id="scanEmbedDownload">Download enhanced scanner</button>
+          </div>
+          <div class="scan-embed-progress" id="scanEmbedProgress" hidden>
+            <progress id="scanEmbedProgressBar" max="100" value="0" aria-label="Enhanced scanner download progress"></progress>
+            <span id="scanEmbedProgressText" role="status" aria-live="polite"></span>
+          </div>
+          <p class="scan-embed-status" id="scanEmbedStatus" role="status" aria-live="polite"></p>
+        </div>
         <div class="scan-stage" id="scanStage">
           <div class="scan-placeholder" id="scanPlaceholder">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="14" r="3.6"/></svg>
@@ -274,7 +286,7 @@
         <li><strong>Portfolios</strong> are card trackers: group the cards you own or want to follow, set quantities, and see each portfolio's total value. Every portfolio can be renamed or deleted from the Portfolios drawer; the padlock at the top right of its rename popup locks it, hiding its delete button until you unlock it, and deleting asks whether its cards move to another portfolio or are removed.</li>
         <li><strong>Import</strong> brings portfolios in from Collectr — paste a public Showcase link (no PRO needed) and choose which public portfolios to import, or upload a Collectr PRO CSV — from the Import button in the Portfolios drawer, with a preview to check before anything is added.</li>
         <li><strong>Explore</strong> is the catalogue: browse sets in the set gallery or search by card name, then add cards to the current portfolio.</li>
-        <li><strong>Scan</strong> builds an album from card photos: the scanner suggests matches on your phone (scanner data downloads automatically once, then stays cached on your phone), or search by name in the matches sheet. Check the match against your card and tap Use this, set that scan’s condition there (Near Mint unless you change it), then use Add all to put the album into a chosen portfolio.</li>
+        <li><strong>Scan</strong> builds an album from card photos: the scanner suggests matches on your phone (standard scanner data downloads automatically once, then stays cached on your phone), or search by name in the matches sheet. An optional enhanced scanner (beta, ~46–61 MB one-time download, best on Wi-Fi) can be downloaded on the Scan page for better matches on sleeved/toploader cards; the standard scanner stays as the fallback. Check the match against your card and tap Use this, set that scan’s condition there (Near Mint unless you change it), then use Add all to put the album into a chosen portfolio.</li>
         <li><strong>Insight</strong> summarises your portfolios — value over time, market movers, top holdings and sets.</li>
         <li><strong>Market</strong> looks beyond your portfolios at the wider singles and sealed market.</li>
       </ul>
@@ -300,6 +312,7 @@
       <h2 id="yourDataHeading">Your data and photos</h2>
       <p>Your portfolios are stored server-side, tied to your Google sign-in, so they follow you across browsers and devices. Access is invite-only: only allowlisted Google accounts can sign in, and everyone else sees only the sign-in page.</p>
       <p>Scan photos stay on your device and are not uploaded anywhere. Scan matches are suggestions to check against the card in hand — set, number and finish — not a guarantee that the card has been identified correctly.</p>
+      <p>The optional enhanced scanner (beta) is a ~46–61 MB one-time download, best on Wi-Fi, cached on your device; matching still runs entirely on-device and photos are never uploaded. It uses the open card-recognition models from <a href="https://opencollect.app/docs/models" target="_blank" rel="noopener">opencollect</a> (corner detector and card embedder, used under the <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a>) with an embedding index built for this catalogue, run in your browser with <a href="https://onnxruntime.ai/" target="_blank" rel="noopener">ONNX Runtime Web</a> (MIT License). If you never download it, the standard scanner works as before.</p>
       <p>You can export a filtered portfolio view as CSV from the bottom of the Portfolios page. To delete your account and its portfolios, contact the site owner; deleting a portfolio here removes it (and, if you choose, its cards) straight away.</p>
     </section>
   </div>
@@ -472,8 +485,9 @@
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
 
 
-<script src="showcase-slice.js?v=2026-12-17h"></script>
-<script src="scan-match.js?v=2026-12-17h"></script>
-<script src="app.js?v=2026-12-17h"></script>
+<script src="showcase-slice.js?v=2026-12-18a"></script>
+<script src="scan-match.js?v=2026-12-18a"></script>
+<script src="scan-embed.js?v=2026-12-18a"></script>
+<script src="app.js?v=2026-12-18a"></script>
 </body>
 </html>

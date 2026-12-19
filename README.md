@@ -971,3 +971,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   time 005 against 100k writes/day, after that day's sync lands.
 - Tests 117/117 incl. test/rows-read.test.js. No D1 access while
   blocked; deploy via git staging, data endpoints fail until reset.
+
+### Scanner Phase 2 enhanced (opencollect) built 2026-12-18
+- Thomas approved build. Runtime public/scan-embed.js: Grookey corner
+  detector decode + perspective warp 224x320 + embed_v1_best embedder
+  (Apache-2.0, sha-pinned opencollect CDN, CORS *) via onnxruntime-web
+  1.31.1 jsdelivr (WebGPU else WASM), brute-force int8 index top-5.
+- Embedding index: scripts/build-embed-index.py, 28,153 singles,
+  7,432,408 B KTE1 int8, sha256 c890dc17…; ships gzip+base64 static
+  asset public/scan-embed-index.b64 (9,043,149 B) to avoid chunked KV
+  uploads. Manifest built into Worker (KV embed-manifest overrides).
+- Opt-in UI ~46-61 MB total download (models 24.0 + index 9.0 + ORT
+  runtime 14.9 WASM / 29.5 WebGPU), Wi-Fi hint, progress, Cache Storage
+  versioned; Phase 1 hash instant fallback; never auto-add.
+- Tests 138/138. Real-photo benchmark pending Thomas.
