@@ -373,7 +373,7 @@
     if (d1 <= 0.08 && margin >= 0.02)
       return { level: "best", label: "Best match" };
     if (d1 <= 0.16)
-      return { level: "likely", label: "Likely — check set and number" };
+      return { level: "likely", label: "Likely match" };
     return { level: "unsure", label: "Not sure — pick or search by name" };
   }
 

@@ -1509,14 +1509,20 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 .confirm-dialog p.scan-add-all-note{color:var(--faint); font-size:13px; margin:0 0 16px}
 .scan-matches{display:grid; gap:8px; margin-top:12px}
 .scan-match{display:grid; grid-template-columns:64px minmax(0,1fr) auto; gap:12px;
-  align-items:center; background:var(--surface); border:1px solid var(--line);
+  align-items:center; width:100%; text-align:left; font:inherit; color:var(--ink);
+  background:var(--surface); border:1px solid var(--line);
   border-radius:12px; padding:10px 12px; cursor:pointer}
 .scan-match:hover{border-color:var(--accent-border); background:var(--card-top)}
 .scan-match.best{border-color:var(--accent-border)}
+.scan-match.chosen{border-color:var(--green); background:var(--green-bg)}
+.scan-match-main{display:block; min-width:0}
+.scan-match .catalogue-sub{display:flex}
+.scan-match .catalogue-name{min-height:0; padding:0}
+.scan-match:hover .catalogue-name{color:var(--ink); text-decoration:none}
 .scan-match .thumb-img{width:64px}
 /* Every match shows its market price, labelled, in the same yellow as
    market prices elsewhere and following the USD/CAD toggle. */
-.scan-market-price{margin-top:7px}
+.scan-market-price{display:block; margin-top:7px}
 /* Direct child only: the currency-code span inside the price
    itself must stay inline after the amount. */
 .scan-market-price>span{display:block; color:var(--faint); font-size:11px;
@@ -1524,14 +1530,14 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 .scan-market-price strong{color:var(--gold-text);
   font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif; font-size:17px; font-weight:600; white-space:nowrap}
 .scan-match-side{display:flex; flex-direction:column; align-items:flex-end; gap:7px}
-/* "Use this" makes a match the album entry's chosen best match
-   (slider thumbnail + price follow); the chosen one reads back as a
-   disabled teal "✓ Chosen" so the state is visible in the list too.
-   It is the match's only button — adding happens once for the
-   whole album via Add all in the album bar below. */
-.scan-use-btn{min-width:96px; min-height:40px; padding:7px 12px;
+/* The whole match row is one button; "Use this" inside it is the
+   visual affordance, and the chosen row reads back teal with
+   "✓ Chosen". Adding happens once for the whole album via Add all. */
+.scan-use-btn{display:inline-flex; align-items:center; justify-content:center;
+  min-width:96px; min-height:40px; padding:7px 12px; border:1px solid var(--line);
+  border-radius:8px; background:var(--surface); color:var(--ink);
   font-size:13.5px; font-weight:600}
-.scan-use-btn:disabled{opacity:1; color:var(--green);
+.scan-match.chosen .scan-use-btn{color:var(--green);
   border-color:var(--green-border); background:var(--green-bg)}
 /* Matches pull up over the camera stage when an album thumbnail is
    tapped: a right-side drawer here, a bottom sheet on phones (see
