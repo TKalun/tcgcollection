@@ -113,7 +113,9 @@
         else if (canon === numerator && numerator.length >= 2)
           best = Math.max(best, 1);
       });
-      /* Slash sometimes reads as 1 or vanishes: 0411162 for 041/162.
+      /* Slash sometimes reads as 1 or 7 or vanishes: 0411162 or
+         0057025 for 041/162 / 005/025 (italic white-on-art numbers:
+         the slash is a thin diagonal, Tesseract's favourite 7).
          Check the digit stream for numerator+denominator concatenated. */
       if (target.indexOf("/") !== -1 && best < 2) {
         var digits = String(text).replace(/\D/g, "");
@@ -124,7 +126,8 @@
         var num = rawParts[0].replace(/^[A-Z]+/, ""), den = rawParts[1].replace(/^[A-Z]+/, "");
         if (joined.length >= 4 && (digits.indexOf(joined) !== -1 ||
             digits.indexOf(joinedCanon) !== -1 ||
-            digits.indexOf(num + "1" + den) !== -1))
+            digits.indexOf(num + "1" + den) !== -1 ||
+            digits.indexOf(num + "7" + den) !== -1))
           best = Math.max(best, 2);
       }
     });
@@ -343,6 +346,15 @@
       { name: "br", x: Math.round(w * 0.64), y: Math.round(h * 0.925), w: Math.round(w * 0.36), h: Math.round(h * 0.075) },
       { name: "blx", x: Math.round(w * 0.01), y: Math.round(h * 0.935), w: Math.round(w * 0.30), h: Math.round(h * 0.055) },
       { name: "brx", x: Math.round(w * 0.69), y: Math.round(h * 0.935), w: Math.round(w * 0.30), h: Math.round(h * 0.055) },
+      /* Number-only zones, skipping the set symbol + regulation mark
+         that precede the number bottom-left (and mirrored for
+         bottom-right eras). Full-art white italic numbers over art
+         (Celebrations Pikachu 005/025 in a toploader) read as
+         garbage in the wide zones — symbol/reg/star clutter plus
+         hollow outline digits — but sparse-text PSM on this crop
+         reads them. Used by the sparse fallback variants only. */
+      { name: "bln", x: Math.round(w * 0.125), y: Math.round(h * 0.925), w: Math.round(w * 0.26), h: Math.round(h * 0.05) },
+      { name: "brn", x: Math.round(w * 0.615), y: Math.round(h * 0.925), w: Math.round(w * 0.26), h: Math.round(h * 0.05) },
     ];
   }
   /* Modern (SV/Mega-era) printed set-code box: regulation mark, then
@@ -426,7 +438,10 @@
     size = size || 32;
     var tEdges = maskEdges(templateMask, size);
     var best = 0;
-    var scales = [0.7, 0.9, 1.1, 1.35, 1.65];
+    /* Small scales included: a printed symbol is ~35x25px on the
+       700px warp, ~18x13 in the half-size region — the old 0.7
+       floor (22px template) was already larger than the symbol. */
+    var scales = [0.45, 0.55, 0.7, 0.9, 1.1, 1.35, 1.65];
     for (var s = 0; s < scales.length; s++) {
       var tw = Math.max(8, Math.round(size * scales[s]));
       var th = tw;
@@ -469,7 +484,7 @@
   function symbolMaskScore(regionGray, rw, rh, templateMask, size) {
     size = size || 32;
     var best = 0;
-    var scales = [0.7, 0.9, 1.1, 1.35, 1.65];
+    var scales = [0.45, 0.55, 0.7, 0.9, 1.1, 1.35, 1.65];
     for (var s = 0; s < scales.length; s++) {
       var tw = Math.max(8, Math.round(size * scales[s])), th = tw;
       if (tw >= rw || th >= rh) continue;
@@ -642,6 +657,7 @@
     });
     /* Era side first, tight zone before wide; normal+inverted per
        zone so white-on-dark modern numbers resolve early. */
+    var sparseZones = modern ? [zones[6], zones[0]] : [zones[7], zones[1]];
     zones = modern
       ? [zones[0], zones[2], zones[4], zones[1], zones[3], zones[5]]
       : [zones[1], zones[3], zones[5], zones[0], zones[2], zones[4]];
@@ -658,14 +674,35 @@
       variants.push({ zone: z, invert: false });
       variants.push({ zone: z, invert: true });
     });
+    /* Sparse-text (PSM 11) fallback, appended after the single-line
+       variants and skipped when they already produced evidence
+       (score >= 2): thin italic white-on-art numbers (full-art
+       Celebrations Pikachu 005/025, toploader) read as garbage
+       under single-line PSM in every zone, but sparse mode on the
+       number-only crop reads "0005/02500" — exact token inside.
+       Only runs on failure, so the common path pays nothing. */
+    sparseZones.forEach(function (z) {
+      variants.push({ zone: z, invert: true, psm: "11", sparse: true });
+      variants.push({ zone: z, invert: false, psm: "11", sparse: true });
+    });
     var texts = [];
     var chain = Promise.resolve();
     var stopped = false;
+    var currentPsm = "7";
     variants.forEach(function (v) {
       chain = chain.then(function () {
         if (stopped) return;
-        var canvas = zoneCanvas(cardCanvas, v.zone, v.invert);
-        return runtime.worker.recognize(canvas).then(function (res) {
+        if (v.sparse && (candidates || []).some(function (c) {
+          return scoreCandidateNumber(c.number, texts) >= 2;
+        })) { stopped = true; return; }
+        var psm = v.psm || "7";
+        var setPsm = psm === currentPsm ? Promise.resolve()
+          : runtime.worker.setParameters({ tessedit_pageseg_mode: psm })
+              .then(function () { currentPsm = psm; });
+        return setPsm.then(function () {
+          var canvas = zoneCanvas(cardCanvas, v.zone, v.invert);
+          return runtime.worker.recognize(canvas);
+        }).then(function (res) {
           var text = (res && res.data && res.data.text) || "";
           if (text.trim()) texts.push(text);
           var exact = (candidates || []).some(function (c) {
@@ -675,7 +712,11 @@
         });
       });
     });
-    return chain.then(function () { return texts; });
+    return chain.then(function () {
+      if (currentPsm === "7") return texts;
+      return runtime.worker.setParameters({ tessedit_pageseg_mode: "7" })
+        .then(function () { return texts; }, function () { return texts; });
+    });
   }
 
   function loadImageCors(url) {

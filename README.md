@@ -1295,3 +1295,37 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   "Number match 063/094 · Set code match PFL", readout number +
   set code both shown. Tests 166/166. Cache-bust ?v=2026-12-19h.
   No D1 writes.
+
+### Later: card finish price history (Thomas, 2026-12-19)
+- "Lets put card finish history on the list to do later." Current
+  history is default-finish only (~31k rows/day); finish history
+  would add ~15k writes/day (sync ~55k -> ~70k of 100k budget) and
+  grow storage ~50% faster (500 MB cap ~10-13 months vs 15-20).
+  Starts collecting when built, no backfill. Not scheduled.
+
+### Scanner reader: Celebrations Pikachu 005/025 (2026-12-19)
+- Thomas photo: toploader, holo full-art, white italic number over
+  green art bottom-left, small white set symbol. Footer couldn't
+  read either. Exact app path reproduced locally (detector quad
+  score 0.971, warp clean — toploader edges did not shift it):
+  every single-line PSM zone read garbage. The number is thin
+  italic outline text; stretch-normalize makes hollow digits, and
+  symbol/regulation/star clutter surrounds it. Where OCR got
+  close it read the slash as 7 ("0057025"), which scoring did not
+  recognise.
+- Fix: (1) candidate-guided digit-stream scoring also accepts
+  numerator+7+denominator (slash-as-7, score 2, unique-winner
+  guard unchanged); (2) number-only zones (bln/brn, skipping
+  symbol+regulation) with sparse-text PSM 11 fallback variants,
+  run only when single-line zones produced no evidence — sparse
+  crop reads "E000570250" on this photo, promoted "Number match
+  005/025", footer shows the number; (3) symbol template scales
+  extended down (0.45/0.55: printed symbol ~18x13px in the
+  half-size region, old floor was 22px).
+- Symbol still honestly couldn't-read on this photo: best score
+  ~0.46 vs 0.78 threshold (small white linework over art,
+  square-distorted template). Number carries it. Absol 063/094
+  exact path still promotes; sparse skipped there (evidence
+  already scored). Fixture
+  test/fixtures/pikachu-005-025-bottom.png.b64. Cache-bust
+  ?v=2026-12-19i. No D1 writes.
