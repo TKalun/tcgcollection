@@ -1066,3 +1066,11 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   below the camera panel, above the sticky album bar, scrolling
   with the page (`.scan-download-bottom`). Progress behaviour
   unchanged. Cache-bust ?v=2026-12-18d. Tests 141/141.
+
+### Scan heading + note removed (2026-12-18 night MST)
+- Thomas (screenshot): remove the "Scan cards" heading and the
+  "Matches are suggestions to verify against your card..." note from
+  the Scan page altogether. Both elements removed; section keeps an
+  aria-label, `.scan-note` CSS stays (matches sheet still uses it),
+  camera stage top margin dropped so no gap is left at the panel top.
+  Cache-bust ?v=2026-12-18e.
