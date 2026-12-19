@@ -1472,3 +1472,15 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   flex; name/set wrap break-word not anywhere. Movers, Compare,
   Sets, Market and scan match rows checked for the same pattern.
   Cache-bust ?v=2026-12-19t. No D1 writes.
+
+### Info desktop two-column layout (2026-12-19)
+- Thomas screenshot: desktop Info panels were a 92ch column hugging
+  the left of the 1240px wrap, empty space on the right. At
+  >=981px Info is now two panel columns filling the wrap
+  (How it works | Prices, Images | Your data); below that the
+  92ch column is centered. Mobile unchanged.
+- Other pages checked for the same pattern: Portfolios/Explore
+  grids and Insight/Market panels are full-width, charts centered
+  via .portfolio-graph-chart, Scan column centered by design.
+  Info was the only left-hugging column.
+- Cache-bust ?v=2026-12-19u. Tests 194/194. No D1 writes.
