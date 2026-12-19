@@ -1519,8 +1519,8 @@ function ensureScanEmbed(activate) {
    data-saver respected), worker starts on Scan open, matches sheet
    shows immediately and re-ranks when the read lands. Never
    auto-adds; weak/absent reads change no order, and the sheet footer
-   reports what was read (number / set symbol) or that neither could
-   be read, so Thomas knows to check the printing himself. */
+   reports each check on its own line (card number, then set
+   symbol/code), so Thomas can see if only one failed to read. */
 let scanOcrPromise = null;
 function ensureScanOcr(activate) {
   if (!window.ScanOcr || !state.user) return Promise.resolve();
@@ -1538,6 +1538,7 @@ async function tieBreakScanEntry(entry, cardCanvas) {
   const distinct = new Set(entry.candidates.map((c) => `${c.number}|${c.set_name}`));
   if (distinct.size < 2) return;
   let before = null;
+  let partial = null;
   try {
     await ensureScanOcr(true);
     if (!ScanOcr.isReady() || entry.card) return;
@@ -1547,7 +1548,17 @@ async function tieBreakScanEntry(entry, cardCanvas) {
     const texts = await ScanOcr.readNumberTexts(cardCanvas, before);
     let result = ScanOcr.rerankCandidates(before, { ocrTexts: texts });
     let symbolScores = null;
-    if (result.promoted === null) {
+    partial = ScanOcr.tieBreakReadout(before, { ocrTexts: texts }, result);
+    /* Separate number and symbol/code lines (Thomas): the number
+       check finishes with OCR, so show its result while the symbol
+       check is still running. Symbol matching also runs when the
+       number promoted but no set code was read, so the second line
+       reports a check that actually happened. */
+    if (result.promoted === null || !partial.setCode) {
+      if (entry.candidates === before && !entry.card) {
+        entry.tieBreak = { ...partial, symbolChecking: true };
+        if (state.scanOpenId === entry.id) renderScanSheet(entry);
+      }
       symbolScores = await ScanOcr.symbolScoresFor(cardCanvas, before);
       result = ScanOcr.rerankCandidates(before, { ocrTexts: texts, symbolScores });
     }
@@ -1565,8 +1576,8 @@ async function tieBreakScanEntry(entry, cardCanvas) {
   } catch {
     /* A failed read is reported as couldn't-read, not hidden. */
     if (before && entry.candidates === before && !entry.card) {
-      entry.tieBreak = { number: null, symbolSet: null, symbolUrl: null,
-        setCode: null, setCodeSet: null };
+      entry.tieBreak = partial || { number: null, symbolSet: null,
+        symbolUrl: null, setCode: null, setCodeSet: null };
       if (state.scanOpenId === entry.id) renderScanSheet(entry);
     }
   }
@@ -1576,18 +1587,28 @@ async function tieBreakScanEntry(entry, cardCanvas) {
    tieBreak is only set there); cleared when a card is chosen. */
 function scanTieBreakReadoutHtml(entry) {
   if (entry.card || !entry.tieBreak) return '';
+  /* Two separate lines, one per check, so it is obvious when only
+     one of number / symbol-or-code fails to read. */
   if (entry.tieBreak === 'checking')
-    return '<p class="scan-tiebreak-readout" role="status">Checking card number and set symbol/code…</p>';
+    return '<div class="scan-tiebreak-readout" role="status">' +
+      '<p>Card number: checking…</p>' +
+      '<p>Set symbol/code: checking…</p></div>';
   const r = entry.tieBreak;
-  if (!r.number && !r.symbolSet && !r.setCode)
-    return '<p class="scan-tiebreak-readout" role="status">Couldn’t read the card number or set symbol/code — check the printing before adding.</p>';
-  const symbol = r.symbolSet
-    ? `Set symbol: ${r.symbolUrl ? `<img src="${esc(r.symbolUrl)}" alt=""> ` : ''}${esc(r.symbolSet)}`
-    : r.setCode
-      ? `Set code: ${esc(r.setCode)}${r.setCodeSet ? ` (${esc(r.setCodeSet)})` : ''}`
-      : 'Set symbol/code: couldn’t read';
-  const number = r.number ? `Read number: ${esc(r.number)}` : 'Card number: couldn’t read';
-  return `<p class="scan-tiebreak-readout" role="status">${number} · ${symbol}</p>`;
+  const number = r.numberChecking
+    ? 'Card number: checking…'
+    : r.number ? `Card number: ${esc(r.number)}`
+      : 'Card number: couldn’t read';
+  const symbol = r.symbolChecking
+    ? 'Set symbol/code: checking…'
+    : r.symbolSet
+      ? `Set symbol: ${r.symbolUrl ? `<img src="${esc(r.symbolUrl)}" alt=""> ` : ''}${esc(r.symbolSet)}`
+      : r.setCode
+        ? `Set code: ${esc(r.setCode)}${r.setCodeSet ? ` (${esc(r.setCodeSet)})` : ''}`
+        : 'Set symbol/code: couldn’t read';
+  const warning = !r.number && !r.symbolSet && !r.setCode &&
+      !r.numberChecking && !r.symbolChecking
+    ? '<p>Check the printing before adding.</p>' : '';
+  return `<div class="scan-tiebreak-readout" role="status"><p>${number}</p><p>${symbol}</p>${warning}</div>`;
 }
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
