@@ -327,7 +327,7 @@ test("query preprocessing: glare clip, sharpen, clahe, rotate, sharpness", () =>
 test("UI: camera requests hi-res + continuous focus, tap-to-focus, torch, sharpness", () => {
   const app = readFileSync(new URL("public/app.js", root), "utf8");
   const html = readFileSync(new URL("public/index.html", root), "utf8");
-  assert.match(app, /width: \{ ideal: 1920 \}, height: \{ ideal: 1080 \}/);
+  assert.match(app, /\{ width: 3840, height: 2160 \}/); assert.match(app, /\{ width: 1920, height: 1080 \}/);
   assert.match(app, /focusMode = 'continuous'/);
   assert.match(app, /pointsOfInterest/);
   assert.match(app, /tapToFocus/);
