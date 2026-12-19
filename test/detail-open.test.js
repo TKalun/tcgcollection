@@ -73,13 +73,13 @@ test("current-portfolio section sits under price history, above graded", () => {
   assert.doesNotMatch(css, /\.detail-current-list\{margin:(0 58px|54px)/);
 });
 
-test("detail order: image, set/name/number, graph, Market/finishes, portfolio, graded", () => {
+test("detail order: image, set/name/number, graph, Raw/finishes, portfolio, graded", () => {
   const body = app.slice(app.indexOf("function renderDetailBody"),
     app.indexOf("/* ---------- Insight ---------- */"));
   assert.ok(body.indexOf("detail-img-wrap") < body.indexOf("detail-set"));
   assert.ok(body.indexOf("detail-set") < body.indexOf('id="detailTitle"'));
   assert.ok(body.indexOf('id="detailTitle"') < body.indexOf("${meta ?"));
-  // Market/finish chips no longer at the top of the sheet.
+  // Raw/finish chips no longer at the top of the sheet.
   assert.doesNotMatch(body, /raw-chip/);
   assert.doesNotMatch(body, /finishChips/);
   const heavy = app.slice(app.indexOf("function detailHeavyHtml"),
@@ -87,12 +87,12 @@ test("detail order: image, set/name/number, graph, Market/finishes, portfolio, g
   assert.ok(heavy.indexOf("Price history") < heavy.indexOf("${detailMarketHtml()}"));
   assert.ok(heavy.indexOf("${detailMarketHtml()}") < heavy.indexOf("${detailPortfolioHtml()}"));
   assert.ok(heavy.indexOf("${detailPortfolioHtml()}") < heavy.indexOf("${gradedSection(data)}"));
-  // Market + finish chips render in detailMarketHtml.
+  // Raw + finish chips render in detailMarketHtml.
   const market = app.slice(app.indexOf("function detailMarketHtml"),
     app.indexOf("function detailHeavyHtml"));
-  assert.match(market, /raw-chip.*Market/);
+  assert.match(market, /raw-chip.*Raw/);
   assert.match(market, /finish-chip-meta/);
-  // Skeleton mirrors the new order (image first, no Market chip).
+  // Skeleton mirrors the new order (image first, no Raw chip).
   const skel = app.slice(app.indexOf("function detailSkeletonHtml"),
     app.indexOf("async function openDetail"));
   assert.ok(skel.indexOf("detail-img-wrap") < skel.indexOf("detail-set"));

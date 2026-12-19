@@ -325,7 +325,7 @@ function cardTile(card, context) {
       ${conditionChip(card)}${finishChip(card)}
       <div class="card-foot">
         <div class="card-prices">
-          <span class="card-price raw-price"><small>Market</small>${money(card.market_usd)}</span>
+          <span class="card-price raw-price"><small>Raw</small>${money(card.market_usd)}</span>
           <span class="card-price total-price"><small>Total</small>${money(total)}</span>
         </div>
         <span class="card-qty">${stepperHtml(card, context)}</span>
@@ -802,7 +802,7 @@ function renderQtySheet() {
   const { card, finish } = state.qtySheet;
   const map = holdingsMap(card, finish);
   const market = finishPrice(card, finish);
-  $('qtyEditText').innerHTML = `<strong>${esc(card.name)}</strong>${card.set_name ? ` · ${esc(card.set_name)}` : ''}${card.number ? ` #${esc(card.number)}` : ''} — ${esc(finishLabel(card, finish))} Market ${money(market)} (Near Mint). Condition values are estimates.`;
+  $('qtyEditText').innerHTML = `<strong>${esc(card.name)}</strong>${card.set_name ? ` · ${esc(card.set_name)}` : ''}${card.number ? ` #${esc(card.number)}` : ''} — ${esc(finishLabel(card, finish))} Raw ${money(market)} (Near Mint). Condition values are estimates.`;
   const finishes = card.finishes || [];
   $('finishSelector').innerHTML = finishes.length > 1
     ? `<span class="finish-selector-label" id="finishSelectorLabel">Finish</span>
@@ -923,7 +923,7 @@ function detailMarketHtml() {
   const finishChips = finishes.length > 1
     ? finishes.map((f) => `<span class="meta-chip finish-chip-meta">${esc(f.sub_type || 'Default')} <b>${money(f.market_usd)}</b></span>`).join('')
     : '';
-  return `<div class="detail-meta detail-market-meta"><span class="meta-chip raw-chip">Market <b>${money(card.market_usd)}</b></span>${finishChips}</div>`;
+  return `<div class="detail-meta detail-market-meta"><span class="meta-chip raw-chip">Raw <b>${money(card.market_usd)}</b></span>${finishChips}</div>`;
 }
 function detailHeavyHtml() {
   const { data } = state.detail;
@@ -1009,7 +1009,7 @@ function gradedSection(data) {
   return `${firstGreen ? `<p><span class="badge green">First green: ${esc(firstGreen.grader)} ${esc(firstGreen.grade)}</span></p>` : ''}
     ${sections}
     <div class="colour-key"><span><i class="key-green"></i>Net &gt; $25</span><span><i class="key-amber"></i>Net $0–$25</span><span><i class="key-red"></i>Net ≤ $0</span><span><i class="key-na"></i>No sale found</span></div>
-    <p class="source">Net = graded price − Market − grading fee (shipping excluded), worked out in USD.
+    <p class="source">Net = graded price − Raw − grading fee (shipping excluded), worked out in USD.
     ${asOf.length ? `Snapshot as of ${esc(asOf.join(', '))}.` : ''}</p>
     ${notes.length ? `<p class="detail-source-notes">${notes.map(esc).join('<br>')}</p>` : ''}`;
 }
@@ -1094,7 +1094,7 @@ function topCardRow(c, i, rightHtml, extraClass) {
     <span class="change-thumb"><span class="rank">${i + 1}</span>${thumbImg(c, '')}</span>
     <span class="change-main"><strong>${esc(c.name)}</strong>
       <small class="change-set">${esc([c.set_name, c.number ? `#${c.number}` : ''].filter(Boolean).join(' · '))}</small>
-      <span class="top-market"><span class="market-word">Market </span><b>${money(c.market_usd)}</b></span></span>
+      <span class="top-market"><span class="market-word">Raw </span><b>${money(c.market_usd)}</b></span></span>
     ${rightHtml}</button>`;
 }
 function renderInsight() {
@@ -1794,7 +1794,7 @@ function renderScanSheet(entry) {
     b.setAttribute('aria-checked', String(b.dataset.scanCondition === entry.condition)));
   const val = scanEntryValue(entry);
   $('scanConditionNote').textContent = entry.card
-    ? `${CONDITION_NAME[entry.condition]} estimate: ${moneyText(val)} (${Math.round(CONDITION_FACTOR[entry.condition] * 100)}% of Market).`
+    ? `${CONDITION_NAME[entry.condition]} estimate: ${moneyText(val)} (${Math.round(CONDITION_FACTOR[entry.condition] * 100)}% of Raw).`
     : 'Condition applies once the card is identified.';
   const photo = $('scanEntryPhoto');
   if (entry.photoUrl) { photo.hidden = false; $('scanEntryPhotoImg').src = entry.photoUrl; }
@@ -1834,7 +1834,7 @@ function scanResultsHtml(entry, list, isCandidate) {
       ${thumbImg(c)}
       <div><span class="catalogue-name">${esc(c.name)}</span>
         <div class="catalogue-sub">${setSymbol(c.symbol_url)}<span>${esc([c.set_name, c.number ? `#${c.number}` : '', c.variant || ''].filter(Boolean).join(' · '))}</span></div>
-        <div class="scan-market-price"><span>Market</span><strong>${money(c.market_usd)}</strong></div></div>
+        <div class="scan-market-price"><span>Raw</span><strong>${money(c.market_usd)}</strong></div></div>
       <span class="scan-match-side">
         ${isCandidate && entry.scanBadges && entry.scanBadges.get(c.product_id) ? `<span class="scan-tiebreak-badge">${esc(entry.scanBadges.get(c.product_id))}</span>` : ''}
         ${isCandidate && i === 0 && entry.confidence ? `<span class="scan-confidence">${esc(entry.confidence.label)}</span>` : ''}
@@ -2774,10 +2774,10 @@ function applyCurrency(currency) {
   const label = `Prices shown in ${currency}. Switch to ${other} (1 USD = ${state.fx.rate} CAD, ${state.fx.asOf}${state.fx.source ? `, ${state.fx.source}` : ''}${state.fx.fallback ? ' — fallback rate, live rate unavailable' : ''})`;
   btn.setAttribute('aria-label', label);
   btn.title = label;
-  $('minRawLabel').textContent = `Min market (${currency})`;
-  $('maxRawLabel').textContent = `Max market (${currency})`;
-  $('catalogueMinRawLabel').textContent = `Min market (${currency})`;
-  $('catalogueMaxRawLabel').textContent = `Max market (${currency})`;
+  $('minRawLabel').textContent = `Min raw (${currency})`;
+  $('maxRawLabel').textContent = `Max raw (${currency})`;
+  $('catalogueMinRawLabel').textContent = `Min raw (${currency})`;
+  $('catalogueMaxRawLabel').textContent = `Max raw (${currency})`;
   $('footerThreshold').innerHTML = money(25);
   $('fxRateText').textContent = `1 USD = ${state.fx.rate} CAD (${state.fx.asOf}${state.fx.source ? `, ${state.fx.source}` : ''})${state.fx.fallback ? ' — fallback rate; the live rate could not be loaded' : ''}`;
 }
@@ -2795,7 +2795,7 @@ function rerenderAll() {
 function exportCsv() {
   const rows = filteredCards();
   const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const lines = [['Name', 'Set', 'Number', 'Variant', 'Rarity', 'Qty', 'Conditions', 'Finishes', 'Market USD', 'Total USD'].join(',')];
+  const lines = [['Name', 'Set', 'Number', 'Variant', 'Rarity', 'Qty', 'Conditions', 'Finishes', 'Raw USD', 'Total USD'].join(',')];
   for (const c of rows) {
     const map = holdingsMap(c);
     const byFinish = new Map();

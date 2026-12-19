@@ -38,12 +38,12 @@ test("field order, labels and placeholders match the Portfolios screenshot", () 
     assert.match(html, new RegExp(`<input id="${id}" type="search" placeholder="Search — e\\.g\\. Dragonite promo"`));
   }
   // Set | Rarity, then Min | Max, on both pages.
-  assert.match(html, /<label>Set[\s\S]*?id="setFilter"><option value="">All sets<\/option>[\s\S]*?<label>Rarity[\s\S]*?id="rarityFilter"><option value="">All rarities<\/option>[\s\S]*?<div class="row2">[\s\S]*?id="minRawLabel">Min market \(USD\)[\s\S]*?id="maxRawLabel">Max market \(USD\)/);
-  assert.match(html, /<label>Set[\s\S]*?id="catalogueSet" type="search" placeholder="All sets"[\s\S]*?<label>Rarity[\s\S]*?id="catalogueRarity"><option value="">All rarities<\/option>[\s\S]*?<div class="row2">[\s\S]*?id="catalogueMinRawLabel">Min market \(USD\)[\s\S]*?id="catalogueMaxRawLabel">Max market \(USD\)/);
+  assert.match(html, /<label>Set[\s\S]*?id="setFilter"><option value="">All sets<\/option>[\s\S]*?<label>Rarity[\s\S]*?id="rarityFilter"><option value="">All rarities<\/option>[\s\S]*?<div class="row2">[\s\S]*?id="minRawLabel">Min raw \(USD\)[\s\S]*?id="maxRawLabel">Max raw \(USD\)/);
+  assert.match(html, /<label>Set[\s\S]*?id="catalogueSet" type="search" placeholder="All sets"[\s\S]*?<label>Rarity[\s\S]*?id="catalogueRarity"><option value="">All rarities<\/option>[\s\S]*?<div class="row2">[\s\S]*?id="catalogueMinRawLabel">Min raw \(USD\)[\s\S]*?id="catalogueMaxRawLabel">Max raw \(USD\)/);
   // Currency label follows the toggle on both pages.
-  assert.match(app, /\$\('minRawLabel'\)\.textContent = `Min market \(\$\{currency\}\)`/);
-  assert.match(app, /\$\('catalogueMinRawLabel'\)\.textContent = `Min market \(\$\{currency\}\)`/);
-  assert.match(app, /\$\('catalogueMaxRawLabel'\)\.textContent = `Max market \(\$\{currency\}\)`/);
+  assert.match(app, /\$\('minRawLabel'\)\.textContent = `Min raw \(\$\{currency\}\)`/);
+  assert.match(app, /\$\('catalogueMinRawLabel'\)\.textContent = `Min raw \(\$\{currency\}\)`/);
+  assert.match(app, /\$\('catalogueMaxRawLabel'\)\.textContent = `Max raw \(\$\{currency\}\)`/);
 });
 
 test("Explore set suggestions behaviour kept inside the shared field", () => {
