@@ -1391,3 +1391,11 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   chosen card keeps it. Single-finish cards show no row. Candidate
   and manual-search APIs already supplied finishes. Cache-bust
   ?v=2026-12-19o. Tests 182/182. No D1 writes.
+
+### Card detail Raw default-finish label (2026-12-19)
+- Thomas approved naming the yellow detail chip after the default
+  finish when a card has multiple finishes, e.g. "Raw (Holofoil)"
+  or "Raw (Normal)", and removing the duplicate default-finish chip;
+  other finish chips remain. Single-finish cards keep plain "Raw".
+  Card detail only; tiles and Scan unchanged. Cache-bust
+  ?v=2026-12-19p. Tests 183/183. No D1 writes.

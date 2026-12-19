@@ -1019,14 +1019,20 @@ function detailMarketHtml() {
   const { data } = state.detail;
   const card = data.card;
   const finishes = data.finishes || card.finishes || [];
+  const defaultIndex = Math.max(0, finishes.findIndex((f) => f.is_default));
+  const defaultFinish = finishes[defaultIndex];
+  const rawLabel = finishes.length > 1
+    ? `Raw (${esc(defaultFinish?.sub_type || defaultFinish?.finish || card.variant || 'Default')})`
+    : 'Raw';
   const finishChips = finishes.length > 1
-    ? finishes.map((f) => `<span class="meta-chip finish-chip-meta">${esc(f.sub_type || 'Default')} <b>${money(f.market_usd)}</b></span>`).join('')
+    ? finishes.filter((_, i) => i !== defaultIndex)
+      .map((f) => `<span class="meta-chip finish-chip-meta">${esc(f.sub_type || f.finish || 'Default')} <b>${money(f.market_usd)}</b></span>`).join('')
     : '';
-  return `<div class="detail-meta detail-market-meta"><span class="meta-chip raw-chip">Raw <b>${money(card.market_usd)}</b></span>${finishChips}</div>`;
+  return `<div class="detail-meta detail-market-meta"><span class="meta-chip raw-chip">${rawLabel} <b>${money(card.market_usd)}</b></span>${finishChips}</div>`;
 }
 function detailHeavyHtml() {
   const { data } = state.detail;
-  // Order (Thomas, 2026-12-19): price history, then Market + finish
+  // Order (Thomas, 2026-12-19): price history, then Raw + finish
   // prices, then the current-portfolio section, graded tables last.
   return `<section class="history"><div class="history-head"><h3>Price history</h3></div>
       ${graphBlock('detail-' + data.card.product_id, data.history || [], 'market_usd',
