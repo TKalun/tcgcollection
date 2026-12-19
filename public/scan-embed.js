@@ -324,24 +324,93 @@
   }
 
   /* ---------------- browser runtime ----------------
-     Lazy: nothing downloads until init(manifest) is called (auto-download, on
-     Scan open). Models + index are cached in Cache Storage under a
-     versioned name; ORT itself is a pinned jsdelivr script + wasmPaths
-     on the same CDN (browser HTTP cache). WebGPU when available, WASM
-     otherwise, with a WASM retry if WebGPU session creation fails. */
+     Two phases, split after the 2026-12-18 mobile freeze: the old code
+     ran EVERYTHING idle after sign-in on any page — ORT WebGPU bundle,
+     33 MB of parallel downloads buffered + copied, a synchronous
+     atob/charCode loop over the 9 MB base64 index, then both model
+     sessions in parallel — and repeated the decode + session creation
+     on every reload even when fully cached. On a phone that is a
+     multi-second main-thread block plus a few hundred MB of transient
+     copies: the site froze.
+     Phase 1 ensureDownloaded(): background download ONLY. Sequential
+     (one file at a time), streamed into Cache Storage as a Blob (no
+     concat copy, no slice copy), progress throttled, buffers dropped
+     as soon as each file lands. No script execution, no decode, no
+     sessions — safe idle after sign-in on any page. A file is cached
+     only once complete and size-checked, so a killed/frozen tab
+     leaves at most one partial file to re-download; completed files
+     are reused.
+     Phase 2 init(): activation, called only when Scan opens. Loads
+     ORT (WASM only — the WebGPU/JSEP build is ~29.5 MB and its shader
+     compile can stall a phone GPU driver; WASM is ~14.9 MB and
+     predictable), creates sessions one at a time releasing each model
+     buffer before the next, and decodes the index in yielded chunks
+     (then caches the decoded index so later Scan opens skip
+     base64+gzip entirely). */
+
+  var ORT_RUNTIME_FILES = [
+    { name: "ort.wasm.min.js", bytes: 53796 },
+    { name: "ort-wasm-simd-threaded.mjs", bytes: 24738 },
+    { name: "ort-wasm-simd-threaded.wasm", bytes: 14848852 }
+  ];
+  var ORT_RUNTIME_BYTES = ORT_RUNTIME_FILES.reduce(function (a, f) { return a + f.bytes; }, 0);
 
   var runtime = { ready: false, ort: null, detector: null, embedder: null,
-                  index: null, provider: null, manifest: null };
+                  index: null, provider: null, manifest: null,
+                  downloadedVersion: null, initPromise: null, downloadPromise: null };
+
+  /* Yield to the main thread so taps/scroll/paint interleave with any
+     chunked work. scheduler.yield where available, else a macrotask. */
+  function yieldToMain() {
+    if (typeof scheduler !== "undefined" && scheduler.yield) return scheduler.yield();
+    return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+
+  var B64_TABLE = null;
+  function b64Table() {
+    if (B64_TABLE) return B64_TABLE;
+    var t = new Int8Array(256).fill(-1);
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (var i = 0; i < chars.length; i++) t[chars.charCodeAt(i)] = i;
+    B64_TABLE = t;
+    return t;
+  }
+
+  /* Base64-decode bytes (Uint8Array/ArrayBuffer of ASCII) in slices,
+     yielding between slices so a 9 MB index never blocks the main
+     thread in one synchronous loop (the old atob + charCodeAt loop
+     did exactly that). Whitespace and padding tolerated. */
+  function decodeBase64Chunked(input) {
+    var bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+    var table = b64Table();
+    var out = new Uint8Array(Math.ceil(bytes.length * 3 / 4) + 3);
+    var o = 0, acc = 0, accBits = 0, i = 0;
+    var SLICE = 1 << 18; // 256K input bytes per slice (~ms of work)
+    function step() {
+      var end = Math.min(bytes.length, i + SLICE);
+      for (; i < end; i++) {
+        var v = table[bytes[i]];
+        if (v < 0) continue; // whitespace / padding / newline
+        acc = (acc << 6) | v; accBits += 6;
+        if (accBits >= 8) {
+          accBits -= 8;
+          out[o++] = (acc >> accBits) & 0xff;
+        }
+      }
+      if (i < bytes.length) return yieldToMain().then(step);
+      return out.subarray(0, o);
+    }
+    return Promise.resolve().then(step);
+  }
 
   function loadOrt() {
     if (runtime.ort) return Promise.resolve(runtime.ort);
     if (typeof document === "undefined")
       return Promise.reject(new Error("ScanEmbed runtime needs a browser"));
-    var useWebGpu = typeof navigator !== "undefined" && !!navigator.gpu;
-    var bundle = useWebGpu ? "ort.webgpu.min.js" : "ort.wasm.min.js";
+    // WASM only, deliberately: no WebGPU bundle, no shader compile.
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
-      s.src = ORT_CDN + bundle;
+      s.src = ORT_CDN + "ort.wasm.min.js";
       s.onload = function () {
         var ort = global.ort;
         if (!ort) return reject(new Error("onnxruntime-web failed to initialise"));
@@ -356,138 +425,335 @@
     });
   }
 
-  /* Fetch with progress, served from / stored to Cache Storage when
-     available. onProgress({file, loaded, total, fromCache}). */
-  function fetchCached(cacheName, file, spec, onProgress) {
-    function report(loaded, fromCache) {
-      if (onProgress) onProgress({ file: file, loaded: loaded,
-        total: spec.bytes || 0, fromCache: !!fromCache });
+  /* Progress plumbing: overall byte counts across all files, emitted
+     at most every 200 ms (plus a forced final emit) so download
+     chunks never turn into a render-per-chunk storm. */
+  function makeProgress(onProgress, overallTotal) {
+    var loadedBy = {}, lastEmit = 0;
+    function emit(file, fromCache, force) {
+      var now = Date.now();
+      if (!force && now - lastEmit < 200) return;
+      lastEmit = now;
+      var overall = 0;
+      for (var k in loadedBy) overall += loadedBy[k];
+      if (onProgress) onProgress({ file: file, loaded: loadedBy[file] || 0,
+        total: overallTotal, fromCache: !!fromCache,
+        overallLoaded: Math.min(overall, overallTotal), overallTotal: overallTotal });
     }
-    function download() {
-      return fetch(spec.url).then(function (res) {
-        if (!res.ok) throw new Error(file + ": HTTP " + res.status);
-        if (!res.body || !res.body.getReader) {
-          return res.arrayBuffer().then(function (buf) { report(buf.byteLength); return buf; });
-        }
-        var reader = res.body.getReader(), chunks = [], loaded = 0;
-        function pump() {
-          return reader.read().then(function (r) {
-            if (r.done) {
-              var buf = new Uint8Array(loaded), at = 0;
-              chunks.forEach(function (c) { buf.set(c, at); at += c.byteLength; });
-              report(loaded);
-              return buf.buffer;
-            }
-            chunks.push(r.value); loaded += r.value.byteLength; report(loaded);
-            return pump();
-          });
-        }
+    return {
+      update: function (file, loaded, fromCache) {
+        loadedBy[file] = loaded; emit(file, fromCache, false);
+      },
+      done: function (file, loaded, fromCache) {
+        loadedBy[file] = loaded; emit(file, fromCache, true);
+      }
+    };
+  }
+
+  function cacheNameFor(manifest) { return "kalun-scan-embed-" + manifest.version; }
+
+  /* Stream a response body, reporting progress. keep=true collects
+     chunks into a Blob (parts referenced, not concatenated/copied);
+     keep=false discards chunks as they arrive (HTTP-cache warm-up). */
+  function streamBody(res, keep, report) {
+    if (!res.body || !res.body.getReader) {
+      return res.arrayBuffer().then(function (buf) {
+        report(buf.byteLength);
+        return { bytes: buf.byteLength, blob: keep ? new Blob([buf]) : null };
+      });
+    }
+    var reader = res.body.getReader(), chunks = keep ? [] : null, loaded = 0;
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) return { bytes: loaded, blob: keep ? new Blob(chunks) : null };
+        if (keep) chunks.push(r.value);
+        loaded += r.value.byteLength;
+        report(loaded);
         return pump();
       });
     }
-    if (typeof caches === "undefined") return download();
-    return caches.open(cacheName).then(function (cache) {
-      return cache.match(spec.url).then(function (hit) {
-        if (hit) return hit.arrayBuffer().then(function (buf) {
-          report(buf.byteLength, true); return buf;
-        });
-        return download().then(function (buf) {
-          // Store a copy; a quota failure must not fail the download.
-          return cache.put(spec.url, new Response(buf.slice(0)))
-            .catch(function () {}).then(function () { return buf; });
-        });
+    return pump();
+  }
+
+  /* Download one file into Cache Storage (sequential caller). Cache
+     hit = size check via Blob.size only, body never read into memory.
+     A size-mismatched cached entry (partial/corrupt) is evicted and
+     re-downloaded. The cache write happens only after the full body
+     arrived and matched its expected size, so an interrupted download
+     never poisons the cache. Resolves {bytes, fromCache, cached}. */
+  function downloadToCache(cache, file, url, expectedBytes, progress) {
+    function report(loaded, fromCache) { progress.update(file, loaded, fromCache); }
+    return cache.match(url).then(function (hit) {
+      if (hit) return hit.blob().then(function (blob) {
+        if (!expectedBytes || blob.size === expectedBytes) {
+          progress.done(file, blob.size, true);
+          return { bytes: blob.size, fromCache: true, cached: true };
+        }
+        return cache.delete(url).then(function () { return download(); });
       });
-    }).catch(function () { return download(); });
-  }
-
-  /* Index may ship gzip+base64 as a static text asset (Pages/KV upload
-     limits); decode to the raw KTE1 buffer. */
-  function decodeMaybe(buffer, spec) {
-    if (!spec || spec.encoding !== "gzip-base64") return Promise.resolve(buffer);
-    var text = new TextDecoder().decode(buffer).replace(/\s+/g, "");
-    var bin = atob(text), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    var stream = new Blob([bytes]).stream()
-      .pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream).arrayBuffer();
-  }
-
-  /* Index asset may be split into parts (push-size limits); fetch in
-     order with cumulative progress, concatenate. */
-  function fetchIndexParts(cacheName, spec, progress) {
-    if (!spec.parts || !spec.parts.length)
-      return fetchCached(cacheName, "index", spec, progress);
-    var bufs = [], done = 0;
-    function next(i) {
-      if (i >= spec.parts.length) {
-        var totalLen = bufs.reduce(function (a, b) { return a + b.byteLength; }, 0);
-        var out = new Uint8Array(totalLen), at = 0;
-        bufs.forEach(function (b) { out.set(new Uint8Array(b), at); at += b.byteLength; });
-        return Promise.resolve(out.buffer);
-      }
-      var partSpec = { url: spec.parts[i], bytes: spec.bytes };
-      return fetchCached(cacheName, "index", partSpec, function (p) {
-        progress({ file: "index", loaded: done + p.loaded,
-          total: spec.bytes, fromCache: p.fromCache });
-      }).then(function (buf) {
-        bufs.push(buf); done += buf.byteLength;
-        return next(i + 1);
+      return download();
+    });
+    function download() {
+      return fetch(url).then(function (res) {
+        if (!res.ok) throw new Error(file + ": HTTP " + res.status);
+        return streamBody(res, true, function (loaded) { report(loaded, false); });
+      }).then(function (got) {
+        if (expectedBytes && got.bytes !== expectedBytes)
+          throw new Error(file + ": size " + got.bytes + " != expected " + expectedBytes);
+        progress.done(file, got.bytes, false);
+        return cache.put(url, new Response(got.blob, {
+          headers: { "content-length": String(got.bytes),
+                     "content-type": "application/octet-stream" }
+        })).then(function () {
+          return { bytes: got.bytes, fromCache: false, cached: true };
+        }).catch(function () {
+          // Quota etc.: download still counts; activation re-fetches.
+          return { bytes: got.bytes, fromCache: false, cached: false };
+        });
       });
     }
-    return next(0);
+  }
+
+  /* Warm the browser HTTP cache for the ORT runtime files without
+     executing or retaining them (streamed and discarded). Best
+     effort: a failure here just means activation downloads them. */
+  function warmOrtRuntime(progress) {
+    var doneBytes = 0;
+    function next(i) {
+      if (i >= ORT_RUNTIME_FILES.length) {
+        progress.done("runtime", ORT_RUNTIME_BYTES, false);
+        return Promise.resolve();
+      }
+      var f = ORT_RUNTIME_FILES[i];
+      return fetch(ORT_CDN + f.name).then(function (res) {
+        if (!res.ok) throw new Error("runtime: HTTP " + res.status);
+        return streamBody(res, false, function (loaded) {
+          progress.update("runtime", doneBytes + loaded, false);
+        });
+      }).then(function (got) {
+        doneBytes += got.bytes;
+        return yieldToMain().then(function () { return next(i + 1); });
+      });
+    }
+    return next(0).catch(function () {
+      progress.done("runtime", ORT_RUNTIME_BYTES, false);
+    });
+  }
+
+  function manifestTotal(manifest) {
+    var f = manifest.files;
+    return (f.detector.bytes || 0) + (f.embedder.bytes || 0) +
+           (f.index.bytes || 0) + ORT_RUNTIME_BYTES;
+  }
+
+  /* Phase 1: background download only. Sequential, streamed to Cache
+     Storage, nothing executed/decoded/retained. Safe idle after
+     sign-in. Resolves {downloaded:true} or {deferred:true} when Cache
+     Storage is unavailable (activation then fetches directly, so we
+     never download 48 MB just to throw it away). */
+  function ensureDownloaded(manifest, onProgress) {
+    if (runtime.downloadedVersion === manifest.version)
+      return Promise.resolve({ downloaded: true, fromCache: true });
+    if (runtime.downloadPromise) return runtime.downloadPromise;
+    if (typeof caches === "undefined")
+      return Promise.resolve({ deferred: true });
+    var files = manifest.files;
+    var progress = makeProgress(onProgress, manifestTotal(manifest));
+    runtime.downloadPromise = caches.open(cacheNameFor(manifest)).then(function (cache) {
+      var indexDone = 0;
+      var parts = (files.index.parts && files.index.parts.length)
+        ? files.index.parts : [files.index.url];
+      function nextPart(i) {
+        if (i >= parts.length) {
+          if (files.index.bytes && indexDone !== files.index.bytes) {
+            // Corrupt/partial index set: evict parts so the retry is clean.
+            return Promise.all(parts.map(function (u) { return cache.delete(u); }))
+              .then(function () {
+                throw new Error("index: size " + indexDone +
+                  " != expected " + files.index.bytes);
+              });
+          }
+          progress.done("index", indexDone, false);
+          return Promise.resolve();
+        }
+        // Per-part progress rolls into the cumulative index total.
+        var partProgress = {
+          update: function (file, loaded, fromCache) {
+            progress.update("index", indexDone + loaded, fromCache);
+          },
+          done: function () {}
+        };
+        return downloadToCache(cache, "index", parts[i], 0, partProgress)
+          .then(function (got) {
+            indexDone += got.bytes;
+            progress.update("index", indexDone, got.fromCache);
+            return yieldToMain().then(function () { return nextPart(i + 1); });
+          });
+      }
+      return downloadToCache(cache, "detector", files.detector.url,
+          files.detector.bytes || 0, progress)
+        .then(function () { return yieldToMain(); })
+        .then(function () {
+          return downloadToCache(cache, "embedder", files.embedder.url,
+            files.embedder.bytes || 0, progress);
+        })
+        .then(function () { return yieldToMain(); })
+        .then(function () { return nextPart(0); })
+        .then(function () { return warmOrtRuntime(progress); })
+        .then(function () {
+          runtime.downloadedVersion = manifest.version;
+          return { downloaded: true };
+        });
+    }).then(function (result) {
+      runtime.downloadPromise = null;
+      return result;
+    }, function (err) {
+      runtime.downloadPromise = null;
+      throw err;
+    });
+    return runtime.downloadPromise;
+  }
+
+  /* Read one cached (or freshly fetched) file as an ArrayBuffer.
+     Activation only — one file in memory at a time, caller drops it. */
+  function readFileBuffer(cache, url) {
+    function fromResponse(res) { return res.arrayBuffer(); }
+    if (!cache) return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error(url + ": HTTP " + res.status);
+      return fromResponse(res);
+    });
+    return cache.match(url).then(function (hit) {
+      if (hit) return fromResponse(hit);
+      return fetch(url).then(function (res) {
+        if (!res.ok) throw new Error(url + ": HTTP " + res.status);
+        var copy = res.clone();
+        return fromResponse(res).then(function (buf) {
+          return cache.put(url, copy).catch(function () {})
+            .then(function () { return buf; });
+        });
+      });
+    });
+  }
+
+  function decodedIndexKey(manifest) {
+    return "/scan-embed-index.decoded-" + manifest.version;
+  }
+
+  /* Index buffer for activation: decoded cache if present; else read
+     the base64 parts one at a time, decode in yielded chunks, gunzip,
+     and cache the decoded bytes so the next Scan open skips all of
+     that. A decode/parse failure evicts the cached parts + decoded
+     copy and retries the download once (partial-download recovery). */
+  function loadIndex(cache, manifest, progress, retried) {
+    var spec = manifest.files.index;
+    function parseAndKeep(buf) {
+      var parsed = parseEmbedIndex(buf);
+      return parsed;
+    }
+    function decodeFromParts() {
+      if (spec.encoding !== "gzip-base64")
+        return readFileBuffer(cache, spec.url).then(parseAndKeep);
+      var parts = (spec.parts && spec.parts.length) ? spec.parts : [spec.url];
+      var bufs = [], totalLen = 0;
+      function nextPart(i) {
+        if (i >= parts.length) return Promise.resolve();
+        return readFileBuffer(cache, parts[i]).then(function (buf) {
+          bufs.push(new Uint8Array(buf)); totalLen += buf.byteLength;
+          return yieldToMain().then(function () { return nextPart(i + 1); });
+        });
+      }
+      return nextPart(0).then(function () {
+        // Join parts (9 MB) — the one unavoidable copy; parts dropped
+        // immediately after, decode output is a separate 6.8 MB.
+        var joined = new Uint8Array(totalLen), at = 0;
+        bufs.forEach(function (b) { joined.set(b, at); at += b.byteLength; });
+        bufs = null;
+        return decodeBase64Chunked(joined).then(function (gz) {
+          joined = null;
+          var stream = new Blob([gz]).stream()
+            .pipeThrough(new DecompressionStream("gzip"));
+          return new Response(stream).arrayBuffer();
+        });
+      }).then(function (raw) {
+        var parsed = parseAndKeep(raw);
+        if (cache) {
+          // Fire-and-forget decoded cache; quota failure is fine.
+          cache.put(decodedIndexKey(manifest), new Response(raw, {
+            headers: { "content-length": String(raw.byteLength),
+                       "content-type": "application/octet-stream" }
+          })).catch(function () {});
+        }
+        return parsed;
+      });
+    }
+    var attempt = cache
+      ? cache.match(decodedIndexKey(manifest)).then(function (hit) {
+          if (!hit) return decodeFromParts();
+          return hit.arrayBuffer().then(parseAndKeep);
+        })
+      : decodeFromParts();
+    return attempt.catch(function (err) {
+      if (retried || !cache) throw err;
+      var parts = (spec.parts && spec.parts.length) ? spec.parts : [spec.url];
+      runtime.downloadedVersion = null;
+      return Promise.all(parts.concat([decodedIndexKey(manifest)])
+          .map(function (u) { return cache.delete(u); }))
+        .then(function () { return ensureDownloaded(manifest, progress); })
+        .then(function () { return loadIndex(cache, manifest, progress, true); });
+    });
   }
 
   function createSession(ort, buffer) {
-    var providers = navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
-    return ort.InferenceSession.create(buffer, { executionProviders: providers })
-      .then(function (session) {
-        runtime.provider = providers[0];
-        return session;
-      })
-      .catch(function (err) {
-        if (providers.length < 2) throw err;
-        runtime.provider = "wasm";
-        return ort.InferenceSession.create(buffer, { executionProviders: ["wasm"] });
-      });
+    runtime.provider = "wasm";
+    return ort.InferenceSession.create(buffer, { executionProviders: ["wasm"] });
   }
 
-  /* manifest: {version, files:{detector:{url,bytes}, embedder:{url,bytes},
-     index:{url,bytes}}}. onProgress({file, loaded, total, fromCache,
-     overallLoaded, overallTotal}). Resolves when identify() can run. */
+  /* Phase 2: activation. Call when Scan opens (not idle after
+     sign-in). Downloads first if needed, then sequentially: ORT
+     script, detector session, embedder session, index — yielding
+     between steps and releasing each source buffer before the next,
+     so peak memory and main-thread block stay bounded. */
   function init(manifest, onProgress) {
     if (runtime.ready && runtime.manifest === manifest) return Promise.resolve(runtime);
+    if (runtime.initPromise) return runtime.initPromise;
     var files = manifest.files;
-    var total = (files.detector.bytes || 0) + (files.embedder.bytes || 0) + (files.index.bytes || 0);
-    var loadedBy = {};
-    function progress(p) {
-      loadedBy[p.file] = p.loaded;
-      var overall = 0;
-      for (var k in loadedBy) overall += loadedBy[k];
-      if (onProgress) onProgress({ file: p.file, loaded: p.loaded, total: p.total,
-        fromCache: p.fromCache, overallLoaded: overall, overallTotal: total });
-    }
-    var cacheName = "kalun-scan-embed-" + manifest.version;
-    return loadOrt().then(function (ort) {
-      return Promise.all([
-        fetchCached(cacheName, "detector", files.detector, progress),
-        fetchCached(cacheName, "embedder", files.embedder, progress),
-        fetchIndexParts(cacheName, files.index, progress)
-      ]).then(function (bufs) {
-        return decodeMaybe(bufs[2], files.index).then(function (indexBuf) {
-          bufs[2] = indexBuf;
-          runtime.index = parseEmbedIndex(indexBuf);
-          return bufs;
+    runtime.initPromise = ensureDownloaded(manifest, onProgress)
+      .then(function () { return yieldToMain(); })
+      .then(function () { return loadOrt(); })
+      .then(function (ort) {
+        var openCache = typeof caches !== "undefined"
+          ? caches.open(cacheNameFor(manifest)).catch(function () { return null; })
+          : Promise.resolve(null);
+        return openCache.then(function (cache) {
+          return readFileBuffer(cache, files.detector.url)
+            .then(function (buf) {
+              return createSession(ort, buf).then(function (session) {
+                runtime.detector = session; buf = null;
+              });
+            })
+            .then(function () { return yieldToMain(); })
+            .then(function () { return readFileBuffer(cache, files.embedder.url); })
+            .then(function (buf) {
+              return createSession(ort, buf).then(function (session) {
+                runtime.embedder = session; buf = null;
+              });
+            })
+            .then(function () { return yieldToMain(); })
+            .then(function () { return loadIndex(cache, manifest, onProgress, false); })
+            .then(function (index) { runtime.index = index; });
         });
-      }).then(function (bufs) {
-        return Promise.all([createSession(ort, bufs[0]), createSession(ort, bufs[1])]);
-      }).then(function (sessions) {
-        runtime.detector = sessions[0];
-        runtime.embedder = sessions[1];
+      })
+      .then(function () {
         runtime.manifest = manifest;
         runtime.ready = true;
+        runtime.initPromise = null;
         return runtime;
+      }, function (err) {
+        runtime.initPromise = null;
+        runtime.ready = false;
+        throw err;
       });
-    });
+    return runtime.initPromise;
   }
 
   function isReady() { return runtime.ready; }
@@ -605,7 +871,9 @@
     resizeImageData: resizeImageData,
     cropImageData: cropImageData,
     centreCardRect: centreCardRect,
-    init: init, ensureDownloaded: init, isReady: isReady,
+    init: init, ensureDownloaded: ensureDownloaded, isReady: isReady,
+    decodeBase64Chunked: decodeBase64Chunked, yieldToMain: yieldToMain,
+    ORT_RUNTIME_BYTES: ORT_RUNTIME_BYTES,
     clearCache: clearCache, identify: identify
   };
   global.ScanEmbed = api;

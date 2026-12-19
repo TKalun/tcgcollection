@@ -1000,3 +1000,22 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   turn it off + reopen Scan to start. No settings UI.
 - Info copy updated (auto-download, data-saver wait, attribution
   unchanged). Cache-bust ?v=2026-12-18b.
+
+### Mobile freeze fix: scanner download/start split (2026-12-18 night MST)
+- Thomas: "the website freezes now on mobile" after auto-download.
+  Cause: ensureDownloaded was init — idle after sign-in on ANY page it
+  loaded the ORT WebGPU bundle (~29.5 MB), downloaded 33 MB in
+  parallel buffering+copying every file, ran a synchronous
+  atob/charCode loop over the 9 MB base64 index (101 ms desktop Node,
+  several× on phone + GC), then created both model sessions in
+  parallel; repeated decode+session creation every reload even when
+  cached. Progress re-rendered per network chunk.
+- Fix: phase 1 download-only idle after sign-in (sequential, streamed
+  to Cache Storage as Blob, no copies, size-checked, cached only when
+  complete so a frozen/killed tab re-downloads at most one file);
+  phase 2 start only on Scan open (WASM-only ORT ~14.9 MB, no WebGPU
+  shader compile; sessions sequential releasing buffers; base64
+  decode chunked/yielded, decoded index cached for later opens;
+  corrupt/partial index evicted + one retry). Progress throttled
+  (200 ms emit / 250 ms render), panel DOM skipped off Scan page,
+  overall byte counts. Total download ~48 MB. Cache-bust ?v=2026-12-18c.
