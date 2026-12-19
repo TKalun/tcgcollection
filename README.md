@@ -1128,3 +1128,14 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   Open camera now same wide yellow pill with camera icon + label.
   Torch/cancel icons unaffected (never .primary), svg display:block.
   Cache-bust ?v=2026-12-18h. Tests 147/147.
+- Camera buttons mockup v4 applied (2026-12-18 night, Thomas
+  approved after mockup iterations; v5 cleanup rejected): Take
+  photo is now a phone-style 80px circle shutter — solid yellow
+  disc, black ring inside the edge, black camera icon, no text
+  (aria-label only). Torch left / cancel right are 48px dark grey
+  (#3a3a3c) circles, grey flashlight SVG in the emoji form (yellow
+  when on), light grey ✕; torch slot still reserved when
+  unsupported. Open camera is a wide 56px pill in the site's
+  selection gradient (var(--selection-bg)) with cream ink, camera
+  icon + label. Auto-open/cancel/denied behavior unchanged.
+  Cache-bust ?v=2026-12-18i. Tests 147/147.

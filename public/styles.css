@@ -1456,30 +1456,38 @@ html[data-theme="light"] .catalogue-set-head-logo{background:#fdf6d8}
 .scan-actions{display:flex; flex-wrap:wrap; gap:9px; margin-top:14px}
 .scan-actions button{flex:1 1 150px; min-height:52px}
 .scan-actions button.primary{flex-basis:100%; font-size:17px}
-/* Camera-on controls (Thomas, 2026-12-18): small round torch left,
-   wide yellow Take photo pill centre, small round cancel right.
-   Torch space is reserved (visibility, not display) when unsupported
-   so the pill stays centred. */
-.scan-camera-controls{display:flex; align-items:center; gap:12px; flex:1 1 100%}
+/* Camera-on controls (Thomas, 2026-12-18, mockup v4): small dark
+   grey round torch left, phone-style circle shutter centre (solid
+   yellow disc, black ring inside the edge, black camera icon, no
+   text), small dark grey round cancel right. Torch space is
+   reserved (visibility, not display) when unsupported so the
+   shutter stays centred. */
+.scan-camera-controls{display:flex; align-items:center; justify-content:space-between;
+  gap:12px; flex:1 1 100%; width:100%; max-width:340px; margin:0 auto}
 .scan-camera-controls[hidden]{display:none!important}
 .scan-actions .scan-icon-btn{flex:0 0 48px; width:48px; height:48px; min-height:48px;
-  border-radius:50%; padding:0; display:grid; place-items:center}
+  border:none; border-radius:50%; padding:0; display:grid; place-items:center;
+  background:#3a3a3c; color:#c7c7cc}
 .scan-icon-btn svg{width:22px; height:22px; display:block}
+#scanTorch svg{width:24px; height:24px}
 .scan-icon-btn.scan-btn-invisible{visibility:hidden}
-#scanTorch[aria-pressed="true"]{background:var(--accent); border-color:var(--accent-border); color:var(--accent-ink)}
-/* Flat-yellow pills (Take photo + Open camera). They carry .primary
-   for layout, but must NOT inherit the selection gradient's label
-   treatment: --selection-text-shadow is a dark halo designed for
-   cream text on the gradient's black centre, and on flat yellow
-   with dark ink it reads as blur (Thomas, 2026-12-18). Same for
-   the inset selection shadow and the gradient hover. */
-.scan-actions .scan-capture-btn,.scan-actions .scan-open-btn{flex:1 1 auto; min-height:56px; border-radius:999px;
-  background:var(--accent); border-color:var(--accent-border); color:var(--accent-ink);
+#scanTorch[aria-pressed="true"]{background:var(--accent); color:#000}
+.scan-actions .scan-capture-btn{flex:0 0 80px; width:80px; height:80px; min-height:80px;
+  border-radius:50%; border:3px solid #000; outline:3px solid #ffd400; outline-offset:-9px;
+  background:#ffd400; color:#000; padding:0; display:grid; place-items:center;
+  box-shadow:0 0 0 3px #ffd400; cursor:pointer}
+.scan-capture-btn svg{width:36px; height:36px; display:block}
+.scan-capture-btn:hover,.scan-capture-btn:active{background:var(--accent-hover)}
+/* Open camera: wide pill in the site's selection gradient
+   (var(--selection-bg), light theme swaps automatically) with
+   cream selection ink, camera icon + label (Thomas, 2026-12-18). */
+.scan-actions .scan-open-btn{flex:1 1 auto; min-height:56px; border-radius:999px;
+  background:var(--selection-bg); border-color:var(--accent-border); color:var(--selection-ink);
   font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:10px;
-  text-shadow:none; box-shadow:none; -webkit-font-smoothing:antialiased}
-.scan-actions .scan-capture-btn:hover,.scan-actions .scan-open-btn:hover{background:var(--accent-hover)}
-.scan-capture-btn svg,.scan-open-btn svg{width:24px; height:24px; flex:0 0 auto; display:block}
-.scan-capture-btn:active,.scan-open-btn:active{background:var(--accent-hover)}
+  text-shadow:var(--selection-text-shadow); box-shadow:var(--selection-shadow);
+  -webkit-font-smoothing:antialiased}
+.scan-actions .scan-open-btn:hover{background:var(--selection-bg-hover)}
+.scan-open-btn svg{width:24px; height:24px; flex:0 0 auto; display:block}
 .scan-status{color:var(--muted); font-size:14px; margin:12px 0 0; min-height:21px}
 .scan-status.error{color:var(--danger-ink)}
 /* Add all (fixed under Reset scan) opens the popup that adds the
