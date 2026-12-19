@@ -985,3 +985,18 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   runtime 14.9 WASM / 29.5 WebGPU), Wi-Fi hint, progress, Cache Storage
   versioned; Phase 1 hash instant fallback; never auto-add.
 - Tests 138/138. Real-photo benchmark pending Thomas.
+
+### Enhanced scanner auto-download (2026-12-18 evening MST)
+- Thomas: "have the enhanced scanner auto download" — opt-in Download
+  button/panel removed. Auto-download triggers idle after sign-in
+  (hash index first, then enhanced behind it) and again whenever Scan
+  opens, so failures retry on the next Scan visit; cached/current
+  bundle restores silently, only missing/evicted/newer transfers.
+- Quiet progress panel on Scan (MB + %, "standard scanner still works
+  meanwhile"), ready/error lines, no cancel (no abort in ScanEmbed).
+  Hash scanner remains instant fallback throughout.
+- Exception: navigator.connection.saveData (browser data saver
+  explicitly on) pauses the ~46-61 MB download with a quiet note;
+  turn it off + reopen Scan to start. No settings UI.
+- Info copy updated (auto-download, data-saver wait, attribution
+  unchanged). Cache-bust ?v=2026-12-18b.

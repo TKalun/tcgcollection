@@ -1,9 +1,8 @@
 'use strict';
 /* Kalun TCG Collection — live frontend. Plain JS, no build step.
    All portfolio data lives server-side behind /api/*; the only
-   localStorage use is theme + currency preference and the enhanced
-   scanner opt-in flag (intent only — models/index live in the
-   ScanEmbed module's own on-device cache). */
+   localStorage use is theme + currency preference only — scanner
+   models/index live in the scanners' own on-device caches. */
 
 const $ = (id) => document.getElementById(id);
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -30,11 +29,11 @@ const state = {
   scan: [], scanSeq: 0, scanOpenId: null, scanResults: [],
   scanIndex: { status: 'unknown', index: null, manifest: null, error: null },
   scanIndexPromise: null, // single-flight auto-download; null when idle
-  // Enhanced scanner (Phase 2, opt-in): idle = not downloaded / not opted
-  // in, downloading, ready (ScanEmbed.isReady()), error (hash fallback).
+  // Enhanced scanner (Phase 2, auto-download): idle = not started yet,
+  // downloading, ready (ScanEmbed.isReady()), paused (browser data
+  // saver on), error (hash fallback; retried next Scan open).
   scanEmbed: { status: 'idle', manifest: null, error: null, got: 0, total: 0 },
   scanEmbedPromise: null, // single-flight download; null when idle
-  scanEmbedAutoTried: false, // one auto-restore attempt per session
   detail: null,         // {data, portfolioId}
   detailSeq: 0,         // invalidates stale detail fetches on close/reopen
   qtySheet: null,       // {portfolioId, productId, card, source}
@@ -1268,9 +1267,9 @@ function scanIndexBar() {
   }
 }
 function ensureScanIndex() {
-  // Opening Scan also restores the enhanced scanner when the user has
-  // opted in before (cached files load locally; see maybeRestoreScanEmbed).
-  if (document.body.dataset.page === 'scan') maybeRestoreScanEmbed();
+  // Opening Scan also (re)starts the enhanced scanner auto-download:
+  // cached files restore silently, a previous failure retries here.
+  if (document.body.dataset.page === 'scan') ensureScanEmbed();
   if (!window.ScanMatch || !state.user) return Promise.resolve();
   if (state.scanIndex.status === 'ready') { scanIndexBar(); return Promise.resolve(); }
   if (state.scanIndexPromise) return state.scanIndexPromise;
@@ -1312,28 +1311,34 @@ function ensureScanIndex() {
 }
 function prefetchScanIndex() {
   // Least-intrusive warm-up: idle time after sign-in, so Scan is usually
-  // ready before it's opened. Failure is silent here; opening Scan retries.
-  const run = () => { ensureScanIndex(); };
+  // ready before it's opened. The small hash index goes first (instant
+  // fallback), then the enhanced scanner auto-downloads behind it.
+  // Failure is silent here; opening Scan retries.
+  const run = async () => { await ensureScanIndex(); ensureScanEmbed(); };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 1500);
 }
 
-/* Enhanced scanner (Phase 2, SCANNER_PHASE2.md): strictly opt-in.
-   Nothing downloads until the user taps Download (or has opted in on a
-   previous visit — then opening Scan restores it, normally straight
-   from the on-device cache). Only the opt-in intent is kept in
-   localStorage; models/index caching is scan-embed.js's job
-   (window.ScanEmbed). The Phase 1 hash scanner stays the instant
-   default/fallback throughout: while downloading, on error, and when
-   an enhanced match looks weak. There is no cancel — the ScanEmbed
-   API has no abort, so the panel says the standard scanner keeps
-   working meanwhile instead of faking one. */
-const SCAN_EMBED_OPTIN_KEY = 'kalun-scan-embed-optin';
+/* Enhanced scanner (Phase 2, SCANNER_PHASE2.md): auto-downloads, like
+   the hash scanner — Thomas asked for no Download button (2026-12-18).
+   Trigger: idle after sign-in (behind the hash index, see
+   prefetchScanIndex) and again whenever Scan opens, so a failed
+   download retries on the next Scan visit. Cached/current files
+   restore silently from scan-embed.js's on-device cache; only a
+   missing/evicted/newer bundle actually transfers (~46-61 MB).
+   One exception: if the browser's data saver is explicitly on
+   (navigator.connection.saveData) the download pauses with a quiet
+   note instead of spending metered data against that setting;
+   turning it off and reopening Scan starts it. The Phase 1 hash
+   scanner stays the instant default/fallback throughout: while
+   downloading, on error, and when an enhanced match looks weak.
+   There is no cancel — the ScanEmbed API has no abort, so the panel
+   says the standard scanner keeps working meanwhile. */
 // Prototype: correct matches ~0.76 similarity, wrong ones usually
 // 0.42-0.53 — below this the hash result is shown instead.
 const SCAN_EMBED_MIN_SIMILARITY = 0.55;
-function scanEmbedOptedIn() {
-  try { return localStorage.getItem(SCAN_EMBED_OPTIN_KEY) === '1'; }
+function scanEmbedDataSaverOn() {
+  try { return Boolean(navigator.connection && navigator.connection.saveData); }
   catch { return false; }
 }
 function scanEmbedReady() {
@@ -1353,7 +1358,6 @@ function renderScanEmbedPanel() {
   panel.classList.toggle('ready', ready);
   $('scanEmbedTitle').hidden = ready;
   $('scanEmbedNote').hidden = ready;
-  $('scanEmbedActions').hidden = ready || downloading;
   $('scanEmbedProgress').hidden = !downloading;
   const status = $('scanEmbedStatus');
   status.classList.toggle('error', se.status === 'error');
@@ -1367,12 +1371,12 @@ function renderScanEmbedPanel() {
       ? `Downloading… ${Math.round(se.got / 1048576)} of ${Math.round(se.total / 1048576)} MB (${Math.min(100, Math.round(100 * se.got / se.total))}%) — standard scanner still works meanwhile.`
       : 'Downloading enhanced scanner… standard scanner still works meanwhile.';
     status.textContent = '';
+  } else if (se.status === 'paused') {
+    status.textContent = 'Enhanced scanner paused — your browser’s data saver is on, so the ~46–61 MB download is waiting. The standard scanner still works; turn data saver off and reopen Scan to download it.';
   } else if (se.status === 'error') {
-    $('scanEmbedDownload').textContent = 'Try download again';
-    status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. Check your connection (Wi-Fi is best) and try again.';
+    status.textContent = 'Enhanced scanner download didn’t finish — the standard scanner still works. It retries automatically next time you open Scan (Wi-Fi is best).';
   } else {
-    $('scanEmbedDownload').textContent = 'Download enhanced scanner';
-    status.textContent = '';
+    status.textContent = 'Preparing enhanced scanner…';
   }
 }
 function onScanEmbedProgress(...args) {
@@ -1395,16 +1399,19 @@ function onScanEmbedProgress(...args) {
   }
   renderScanEmbedPanel();
 }
-function downloadScanEmbed(auto) {
+function ensureScanEmbed() {
+  renderScanEmbedPanel();
+  if (!state.user) return Promise.resolve();
   if (state.scanEmbedPromise) return state.scanEmbedPromise;
   if (scanEmbedReady()) {
     state.scanEmbed.status = 'ready';
     renderScanEmbedPanel();
     return Promise.resolve();
   }
-  if (!auto) {
-    // Explicit tap = opt-in intent, remembered for later visits.
-    try { localStorage.setItem(SCAN_EMBED_OPTIN_KEY, '1'); } catch { /* private mode */ }
+  if (scanEmbedDataSaverOn()) {
+    state.scanEmbed.status = 'paused';
+    renderScanEmbedPanel();
+    return Promise.resolve();
   }
   state.scanEmbed = { status: 'downloading', manifest: state.scanEmbed.manifest,
     error: null, got: 0, total: 0 };
@@ -1439,16 +1446,6 @@ function downloadScanEmbed(auto) {
     }
   })();
   return state.scanEmbedPromise;
-}
-function maybeRestoreScanEmbed() {
-  renderScanEmbedPanel();
-  if (!state.user || scanEmbedReady() || state.scanEmbedPromise) return;
-  // No opt-in, no network: the panel is just an offer. Opted in before:
-  // restore once per session (cache hit normally; a re-download only if
-  // the cache was evicted or the bundle version moved).
-  if (!scanEmbedOptedIn() || state.scanEmbedAutoTried) return;
-  state.scanEmbedAutoTried = true;
-  downloadScanEmbed(true);
 }
 function addScanEntry(photoUrl, cropRect) {
   const entry = { id: ++state.scanSeq, photoUrl: photoUrl || null, cropRect: cropRect || null,
@@ -2705,7 +2702,6 @@ function bindEvents() {
   $('catalogueSetBack').addEventListener('click', backToSets);
 
   // Scan
-  $('scanEmbedDownload').addEventListener('click', () => downloadScanEmbed(false));
   renderScanEmbedPanel();
   $('scanStartCamera').addEventListener('click', startCamera);
   $('scanCapture').addEventListener('click', capturePhoto);

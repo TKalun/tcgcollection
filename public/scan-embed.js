@@ -324,7 +324,7 @@
   }
 
   /* ---------------- browser runtime ----------------
-     Lazy: nothing downloads until init(manifest) is called (opt-in, on
+     Lazy: nothing downloads until init(manifest) is called (auto-download, on
      Scan open). Models + index are cached in Cache Storage under a
      versioned name; ORT itself is a pinned jsdelivr script + wasmPaths
      on the same CDN (browser HTTP cache). WebGPU when available, WASM
