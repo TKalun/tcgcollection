@@ -254,12 +254,21 @@ function setLogoTile(s, cls) {
 }
 function thumbImg(card, cls, eager) {
   const alt = esc(card.name || 'Card');
-  if (!card.image_url) return `<span class="${cls || 'thumb-img'} img-failed" role="img" aria-label="${alt}">${alt}</span>`;
+  // Cards with no image anywhere (751 singles at 2026-12-19 audit,
+  // mostly World Championship Decks / League & Championship promos
+  // with TCGplayer imageCount 0) get a card-shaped placeholder tile
+  // naming the card, not a collapsed broken img with alt text.
+  const sub = [card.set_name, card.number ? `#${card.number}` : '']
+    .filter(Boolean).join(' · ');
+  const placeholder = `<span class="${cls || 'thumb-img'} img-failed" role="img" aria-label="${alt} (no image)"><strong>${alt}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}<em>No image</em></span>`;
+  if (!card.image_url) return placeholder;
   // Detail image: eager + async decode so it paints with the sheet
   // instead of popping in after the slide (same URL as the tile, so
-  // it is normally already cached).
+  // it is normally already cached). alt is empty (the card name is
+  // always adjacent) so a broken URL never flashes alt text; onerror
+  // swaps in the same placeholder tile.
   const load = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
-  return `<img class="${cls || 'thumb-img'}" src="${esc(card.image_url)}" alt="${alt}" ${load} decoding="async" onerror="this.classList.add('img-failed');this.alt='${alt.replace(/'/g, '')}';this.removeAttribute('src')">`;
+  return `<img class="${cls || 'thumb-img'}" src="${esc(card.image_url)}" alt="" ${load} decoding="async" data-ph="${esc(placeholder)}" onerror="this.outerHTML=this.dataset.ph">`;
 }
 function currentPortfolio() { return state.portfolios.find((p) => p.id === state.currentId) || null; }
 
