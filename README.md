@@ -1564,3 +1564,18 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   reads that one row. Fallback before it lands for a price day: one
   aggregate scan, KV-cached per price day — never per gallery load.
 - Info Explore line updated. Cache-bust ?v=2026-12-19w.
+
+### Explore gallery hides zero-priced sets (2026-12-19)
+- Thomas: remove the 6 sets with no priced singles (Kids WB Promos,
+  Player Placement Trainer Promos, Ash vs Team Rocket Deck Kit,
+  DP Training Kit 1 Blue/Gold, e-Reader Sample Cards) from the set
+  gallery. Principled, not hardcoded: Set Value is null (not $0)
+  when no single in the set has a price — ingest already omits those
+  groups from set_values_json, and the Worker's once-per-day fallback
+  aggregate now counts priced singles (KV key bumped to v2). The
+  gallery render filters null-value sets (count follows); the API
+  still returns them, so cards stay searchable and the set view
+  still opens via search/set suggestions, showing Set Value N/A.
+  They return to the gallery automatically if prices appear.
+- Info Explore line updated. Cache-bust ?v=2026-12-19x.
+  Tests 201/201. No D1 writes.

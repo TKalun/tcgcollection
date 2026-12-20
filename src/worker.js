@@ -415,12 +415,13 @@ async function catalogueSetValues(env) {
       if (parsed && parsed.date === date && parsed.values) return parsed.values;
     } catch { /* fall through to compute */ }
   }
-  const key = `cache:set-values:v1:${date}`;
+  const key = `cache:set-values:v2:${date}`;
   let values = await kvGetJson(env, key);
   if (!values) {
     const { results: rows } = await env.DB.prepare(
       `/* set-values aggregate: once per price day, KV-cached */
-       SELECT group_id, SUM(COALESCE(market_usd, 0)) AS total_usd FROM (
+       SELECT group_id, SUM(COALESCE(market_usd, 0)) AS total_usd,
+         COUNT(market_usd) AS priced_count FROM (
          SELECT c.group_id, pp.market_usd,
            ROW_NUMBER() OVER (PARTITION BY c.product_id ORDER BY
              CASE WHEN pp.sub_type = c.variant THEN 0
@@ -431,8 +432,11 @@ async function catalogueSetValues(env) {
          FROM cards c LEFT JOIN prices pp ON pp.product_id = c.product_id
          WHERE c.kind = 'single')
        WHERE rn = 1 GROUP BY group_id`).all();
+    // Null (not 0) when no single in the set has a price: the gallery
+    // hides those sets, and a set head reached directly shows N/A.
     values = Object.fromEntries(rows.map((r) =>
-      [r.group_id, Math.round((r.total_usd || 0) * 100) / 100]));
+      [r.group_id, r.priced_count > 0
+        ? Math.round((r.total_usd || 0) * 100) / 100 : null]));
     await kvPutJson(env, key, values);
   }
   return values;
@@ -493,7 +497,11 @@ async function catalogueSets(env, user, url) {
   const setValues = await catalogueSetValues(env);
   for (const x of sets) {
     x.owned_unique = ownedByGroup.get(x.group_id) || 0;
-    x.set_value_usd = setValues[x.group_id] ?? 0;
+    // Absent/null = no priced singles (ingest omits those groups from
+    // set_values_json). The API still returns the set so search, set
+    // suggestions and a direct set view keep working; the gallery
+    // render hides it until prices appear.
+    x.set_value_usd = setValues[x.group_id] ?? null;
   }
   return json({ sets });
 }
