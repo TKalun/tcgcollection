@@ -399,6 +399,45 @@ async function holdingsMove(req, env, user) {
   return json({ ok: true });
 }
 
+// Full-catalogue Set Value per group_id, USD. Primary source is the
+// ingest-precomputed sync_state row for the current price day; fallback
+// is a once-per-price-day aggregate, KV-cached (same pattern as set
+// sizes / market aggregates). Default finish = marketSql order.
+async function catalogueSetValues(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT key, value FROM sync_state
+     WHERE key IN ('prices_updated_on', 'set_values_json')`).all();
+  const state = Object.fromEntries(results.map((r) => [r.key, r.value]));
+  const date = state.prices_updated_on || "unknown";
+  if (state.set_values_json) {
+    try {
+      const parsed = JSON.parse(state.set_values_json);
+      if (parsed && parsed.date === date && parsed.values) return parsed.values;
+    } catch { /* fall through to compute */ }
+  }
+  const key = `cache:set-values:v1:${date}`;
+  let values = await kvGetJson(env, key);
+  if (!values) {
+    const { results: rows } = await env.DB.prepare(
+      `/* set-values aggregate: once per price day, KV-cached */
+       SELECT group_id, SUM(COALESCE(market_usd, 0)) AS total_usd FROM (
+         SELECT c.group_id, pp.market_usd,
+           ROW_NUMBER() OVER (PARTITION BY c.product_id ORDER BY
+             CASE WHEN pp.sub_type = c.variant THEN 0
+                  WHEN pp.sub_type = 'Normal' THEN 1
+                  WHEN pp.sub_type = 'Holofoil' THEN 2
+                  WHEN pp.sub_type = 'Reverse Holofoil' THEN 3 ELSE 4 END,
+             pp.sub_type) AS rn
+         FROM cards c LEFT JOIN prices pp ON pp.product_id = c.product_id
+         WHERE c.kind = 'single')
+       WHERE rn = 1 GROUP BY group_id`).all();
+    values = Object.fromEntries(rows.map((r) =>
+      [r.group_id, Math.round((r.total_usd || 0) * 100) / 100]));
+    await kvPutJson(env, key, values);
+  }
+  return values;
+}
+
 async function catalogueSets(env, user, url) {
   const rawPortfolioId = parseInt(url.searchParams.get("portfolioId") || "", 10);
   const portfolioId = Number.isInteger(rawPortfolioId) ? rawPortfolioId : null;
@@ -432,29 +471,29 @@ async function catalogueSets(env, user, url) {
     for (const x of sets) if (x.set_size == null) x.set_size = sizes[x.group_id] || 0;
   }
   sets = sets.filter((x) => x.set_size > 0);
-  // Owned distinct cards for this portfolio only. Set Value sums each
-  // distinct owned card's Market once (no qty, no condition factor),
-  // per Thomas's definition.
+  // Progress: owned distinct cards for this portfolio only.
   const ownedByGroup = new Map();
   if (portfolioId != null) {
     const { results } = await env.DB.prepare(
-      `SELECT c.group_id, ${marketSql("c")} AS market_usd
+      `SELECT c.group_id, COUNT(*) AS owned_unique
        FROM (SELECT DISTINCT h.product_id FROM holdings h
              JOIN portfolios p ON p.id = h.portfolio_id
              WHERE h.portfolio_id = ? AND p.user_id = ?) owned
-       JOIN cards c ON c.product_id = owned.product_id AND c.kind = 'single'`)
+       JOIN cards c ON c.product_id = owned.product_id AND c.kind = 'single'
+       GROUP BY c.group_id`)
       .bind(portfolioId, user.id).all();
-    for (const r of results) {
-      const agg = ownedByGroup.get(r.group_id) || { owned_unique: 0, set_value_usd: 0 };
-      agg.owned_unique++;
-      agg.set_value_usd += r.market_usd || 0;
-      ownedByGroup.set(r.group_id, agg);
-    }
+    for (const r of results) ownedByGroup.set(r.group_id, r.owned_unique);
   }
+  // Set Value (Thomas, 2026-12-19): sum of ALL distinct catalogue
+  // singles in the set, each once at its default-finish Raw price —
+  // independent of the current portfolio. Ingest precomputes it into
+  // sync_state set_values_json (one row read here); before that lands
+  // for the current price day, compute once and KV-cache per price day
+  // — never an aggregate scan per gallery load (rows-read budget).
+  const setValues = await catalogueSetValues(env);
   for (const x of sets) {
-    const agg = ownedByGroup.get(x.group_id);
-    x.owned_unique = agg ? agg.owned_unique : 0;
-    x.set_value_usd = agg ? Math.round(agg.set_value_usd * 100) / 100 : 0;
+    x.owned_unique = ownedByGroup.get(x.group_id) || 0;
+    x.set_value_usd = setValues[x.group_id] ?? 0;
   }
   return json({ sets });
 }

@@ -41,7 +41,7 @@ import {
   classifyProduct, normKey, normNumber, normSetKey, setNameVariants,
   baseCardName, parseCsv, pickCardImage, historyRowsForDay,
   resolvePublishedOn, cardcorpusSetFor, pickSetArtwork,
-  buildSearchText, marketAggregates, dayNumber,
+  buildSearchText, marketAggregates, dayNumber, setValuesFromCatalogue,
   CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES,
 } from "../src/lib.js";
 
@@ -691,6 +691,15 @@ if (CHANGED_ONLY && PREV_DATE && !prevCacheMissing) {
   report.marketDaily = null;
   console.log("market_daily skipped (needs --changed-only with prev cache); worker KV compute covers it");
 }
+// Explore Set Value precomputed here (full catalogue set total, default
+// finish, once per distinct single) so /api/catalogue/sets reads one
+// sync_state row instead of aggregating 28k+ cards per gallery load.
+const setValues = setValuesFromCatalogue(catalogue, historyCentsByProduct);
+report.setValues = { sets: Object.keys(setValues).length,
+  totalUsd: Math.round(Object.values(setValues).reduce((a, b) => a + b, 0) * 100) / 100 };
+sql.add("sync_state", "key,value,updated_at",
+  `('set_values_json',${esc(JSON.stringify({ date: DATE, values: setValues }))},${esc(DATE)})`,
+  "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at");
 sql.add("sync_state", "key,value,updated_at",
   `('rarities_json',${esc(JSON.stringify([...raritySet].sort()))},${esc(DATE)})`,
   "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at");

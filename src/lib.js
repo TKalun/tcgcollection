@@ -301,6 +301,23 @@ export function historyRowsForDay(priceRows, variantByProduct, isoDate) {
   return out.sort((a, b) => a.product_id - b.product_id);
 }
 
+// Explore Set Value: sum of every distinct catalogue single in the set,
+// each once at its default-finish Raw price (NM), independent of any
+// portfolio. Ingest precomputes this into sync_state set_values_json so
+// the gallery never scans the catalogue per load. centsByProduct is the
+// default-finish cents map ingest already builds for price history;
+// unpriced singles contribute 0.
+export function setValuesFromCatalogue(catalogue, centsByProduct) {
+  const cents = {};
+  for (const c of catalogue || []) {
+    if (c.kind !== "single") continue;
+    const v = centsByProduct?.get(c.productId);
+    if (v != null) cents[c.groupId] = (cents[c.groupId] || 0) + v;
+  }
+  return Object.fromEntries(Object.entries(cents)
+    .map(([gid, v]) => [gid, Math.round(v) / 100]));
+}
+
 // --- Set release dates -------------------------------------------------------
 // TCGplayer/TCGCSV publishedOn is a real release date at midnight
 // ("2025-11-14T00:00:00") for most groups, but for groups with no known
