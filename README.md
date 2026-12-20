@@ -1579,3 +1579,20 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   They return to the gallery automatically if prices appear.
 - Info Explore line updated. Cache-bust ?v=2026-12-19x.
   Tests 201/201. No D1 writes.
+
+### Custom Energies set logos (2026-12-19)
+- Thomas: create custom logo images for Energies sets (e.g. SVE: use
+  the SV logo with energy cards in it). Audit: only two Energies
+  groups exist — SVE Scarlet & Violet Energies (24382) and MEE Mega
+  Evolution Energies (24461) — and neither has official logo artwork
+  (TCGdex sve/mee logo null; CardCorpus fills only the SVE symbol).
+- scripts/build-energy-logos.py composites each era logo (TCGdex
+  sv01/me01) over a fan of that set's 8 basic energy cards (TCGplayer
+  product images) on the black/yellow tile with an ENERGIES pill, so
+  it cannot be mistaken for the era base set. Output SVG with embedded
+  base64 JPEG (1200x675, ~200 KB each) in public/set-logos/ — text,
+  so it pushes through the GitHub snapshot route.
+- CUSTOM_SET_LOGOS in src/lib.js maps group_id -> asset; the Worker
+  overrides logo_url in the sets API (no D1 write), ingest records
+  logo_source='custom' on a full catalogue run. Info notes the custom
+  generated Energies logos. Cache-bust ?v=2026-12-19y. Tests 203/203.
