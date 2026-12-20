@@ -558,15 +558,52 @@ export function cardcorpusSetFor(groupName, ccSets) {
   const hits = (ccSets || []).filter((s) => normSetKey(s.name) === key);
   return hits.length === 1 ? { set: hits[0], kind: "clean" } : null;
 }
-// Custom Energies logos (Thomas, 2026-12-19): SVE/MEE have no official
-// logo artwork in TCGdex or CardCorpus, so the site serves generated
-// composites (era logo + fan of the set's energy cards, ENERGIES label)
-// from public/set-logos/, built by scripts/build-energy-logos.py.
-// Keyed by TCGplayer group_id; the Worker overrides logo_url with these
-// and ingest records them (logo_source='custom') on a full catalogue run.
+// Custom set logos (Thomas, 2026-12-19): sets with no official logo
+// artwork in TCGdex or CardCorpus get generated composites from
+// public/set-logos/ (era logo or styled title + theme pill + fan of
+// the set's own cards), built by scripts/build-energy-logos.py (SVE/
+// MEE) and scripts/build-custom-set-logos.py (the rest). Future sets
+// ME07: Flowing Fists and First Partner Collection 2026 are left
+// unmapped so an official logo can land when they release. Keyed by
+// TCGplayer group_id; the Worker overrides logo_url with these and
+// ingest records them (logo_source='custom') on a full catalogue run.
 export const CUSTOM_SET_LOGOS = {
   24382: "/set-logos/sve.svg?v=2", // SVE: Scarlet & Violet Energies
   24461: "/set-logos/mee.svg", // MEE: Mega Evolution Energies
+  24529: "/set-logos/player-placement-trainer-promos.svg", // Player Placement Trainer Promos
+  23323: "/set-logos/trading-card-game-classic.svg", // Trading Card Game Classic
+  24864: "/set-logos/southeast-asia-exclusives.svg", // Southeast Asia Exclusives
+  22880: "/set-logos/prize-pack-series-cards.svg", // Prize Pack Series Cards
+  2776: "/set-logos/first-partner-pack.svg", // First Partner Pack
+  2282: "/set-logos/world-championship-decks.svg", // World Championship Decks
+  23095: "/set-logos/ash-vs-team-rocket-deck-kit.svg", // Ash vs Team Rocket Deck Kit (JP Exclusive)
+  1938: "/set-logos/alternate-art-promos.svg", // Alternate Art Promos
+  1840: "/set-logos/deck-exclusives.svg", // Deck Exclusives
+  1539: "/set-logos/league-championship-cards.svg", // League & Championship Cards
+  1536: "/set-logos/xy-trainer-kit-latias-latios.svg", // XY Trainer Kit: Latias & Latios
+  1532: "/set-logos/xy-trainer-kit-sylveon-noivern.svg", // XY Trainer Kit: Sylveon & Noivern
+  1538: "/set-logos/bw-trainer-kit-excadrill-zoroark.svg", // BW Trainer Kit: Excadrill & Zoroark
+  1540: "/set-logos/hgss-trainer-kit-gyarados-raichu.svg", // HGSS Trainer Kit: Gyarados & Raichu
+  1528: "/set-logos/jumbo-cards.svg", // Jumbo Cards
+  2155: "/set-logos/countdown-calendar-promos.svg", // Countdown Calendar Promos
+  2175: "/set-logos/burger-king-promos.svg", // Burger King Promos
+  609: "/set-logos/dp-training-kit-1-blue.svg", // DP Training Kit 1 Blue
+  610: "/set-logos/dp-training-kit-1-gold.svg", // DP Training Kit 1 Gold
+  1541: "/set-logos/dp-trainer-kit-manaphy-lucario.svg", // DP Trainer Kit: Manaphy & Lucario
+  1542: "/set-logos/ex-trainer-kit-2-plusle-minun.svg", // EX Trainer Kit 2: Plusle & Minun
+  1853: "/set-logos/ex-battle-stadium.svg", // EX Battle Stadium
+  2332: "/set-logos/professor-program-promos.svg", // Professor Program Promos
+  2214: "/set-logos/kids-wb-promos.svg", // Kids WB Promos
+  1543: "/set-logos/ex-trainer-kit-1-latias-latios.svg", // EX Trainer Kit 1: Latias & Latios
+  1455: "/set-logos/best-of-promos.svg", // Best of Promos
+  24493: "/set-logos/e-reader-sample-cards.svg", // e-Reader Sample Cards
+  2205: "/set-logos/pikachu-world-collection-promos.svg", // Pikachu World Collection Promos
+  2289: "/set-logos/blister-exclusives.svg", // Blister Exclusives
+  2374: "/set-logos/miscellaneous-cards-products.svg", // Miscellaneous Cards & Products
+  2208: "/set-logos/sm-trainer-kit-sandslash-ninetales.svg", // SM Trainer Kit: Alolan Sandslash & Alolan Ninetales
+  2069: "/set-logos/sm-trainer-kit-lycanroc-raichu.svg", // SM Trainer Kit: Lycanroc & Alolan Raichu
+  1796: "/set-logos/xy-trainer-kit-pikachu-libre-suicune.svg", // XY Trainer Kit: Pikachu Libre & Suicune
+  1533: "/set-logos/xy-trainer-kit-bisharp-wigglytuff.svg", // XY Trainer Kit: Bisharp & Wigglytuff
 };
 // TCGdex first, CardCorpus fills only the missing piece, else placeholder.
 export function pickSetArtwork(dexLogo, dexSymbol, ccSet) {
