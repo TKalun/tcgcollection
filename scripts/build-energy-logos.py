@@ -18,6 +18,7 @@ import base64
 import io
 import os
 import urllib.request
+from xml.sax.saxutils import quoteattr
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -140,7 +141,7 @@ def main():
         b64 = base64.b64encode(buf.getvalue()).decode()
         svg = (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-            f'viewBox="0 0 {W} {H}" role="img" aria-label="{spec["label"]}">'
+            f'viewBox="0 0 {W} {H}" role="img" aria-label={quoteattr(spec["label"])}>'
             f'<image width="{W}" height="{H}" href="data:image/jpeg;base64,{b64}"/></svg>\n'
         )
         path = os.path.join(OUT, spec["file"])

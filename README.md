@@ -1596,3 +1596,13 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   overrides logo_url in the sets API (no D1 write), ingest records
   logo_source='custom' on a full catalogue run. Info notes the custom
   generated Energies logos. Cache-bust ?v=2026-12-19y. Tests 203/203.
+
+### SVE Energies logo not showing (2026-12-19)
+- Thomas: SVE custom logo missing on site (MEE fine). Cause: the
+  generated sve.svg carried a raw `&` in its aria-label ("Scarlet &
+  Violet"), making it invalid XML; browsers refuse such SVGs as
+  <img>, so the generated fallback tile showed instead. Asset fixed
+  to `&amp;`, builder now quoteattr-escapes the label, regression
+  test asserts no unescaped ampersand, and the SVE logo URL is
+  cache-busted (?v=2) so a cached broken response cannot linger.
+  Cache-bust ?v=2026-12-19z.
