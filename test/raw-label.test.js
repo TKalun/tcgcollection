@@ -10,14 +10,13 @@ const app = readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
 test("card NM price surfaces say Raw", () => {
   assert.match(app, /<small>Raw<\/small>\$\{money\(card\.market_usd\)\}/); // tiles
   assert.match(app, /raw-chip">\$\{rawLabel\} <b>/); // card detail
-  assert.match(app, /scan-market-price"><span>Raw<\/span>/); // Scan matches
   assert.match(app, /market-word">Raw <\/span>/); // Insight rows
   assert.match(html, /data-sort-key="raw">Raw /); // sort
   assert.equal((html.match(/Min raw \(USD\)/g) || []).length, 2);
   assert.equal((html.match(/Max raw \(USD\)/g) || []).length, 2);
   assert.match(app, /'Raw USD'/); // CSV export header
   assert.match(html, /Raw<\/strong> is the Near Mint price/); // Info
-  assert.equal((html.match(/% of Raw">/g) || []).length, 5); // condition aria
+  assert.doesNotMatch(html, /data-scan-condition/); // no web Scan
 });
 
 test("aggregate Market names are kept", () => {

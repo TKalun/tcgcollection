@@ -95,19 +95,6 @@ test("symbol mask score: matching shape beats different shape", () => {
   assert.ok(hit - miss > 0.1, `hit=${hit} miss=${miss}`);
 });
 
-test("UI wiring: scan-ocr loads, tie-breaker async, badge rendered, attribution", () => {
-  assert.match(html, /scan-ocr\.js\?v=/);
-  assert.ok(html.indexOf("scan-ocr.js") < html.indexOf("app.js"));
-  assert.match(html, /Tesseract\.js/);
-  assert.match(app, /tieBreakScanEntry\(entry, result\.cardCanvas\)/);
-  assert.match(app, /scan-tiebreak-badge/);
-  assert.match(app, /ensureScanOcr\(true\)/);
-  assert.match(app, /ensureScanOcr\(false\)/);
-  // Never auto-adds: tie-breaker only reorders candidates + badges.
-  const block = app.slice(app.indexOf("async function tieBreakScanEntry"),
-                          app.indexOf("function addScanEntry"));
-  assert.doesNotMatch(block, /entry\.card\s*=/);
-});
 
 test("readout: number read shows even when it matches multiple or none", () => {
   const sameNumber = [
@@ -150,29 +137,6 @@ test("readout: symbol shows set + image only when confident, never against numbe
   assert.equal(r.symbolSet, null);
 });
 
-test("UI wiring: readout footer, checking state, cleared on re-pick", () => {
-  assert.match(app, /scanTieBreakReadoutHtml\(entry\)/);
-  // Separate line per check, so only-one-failed is obvious.
-  assert.match(app, /<p>Card number: checking…<\/p>/);
-  assert.match(app, /<p>Set symbol\/code: checking…<\/p>/);
-  assert.match(app, /Card number: \$\{esc\(r\.number\)\}/);
-  assert.match(app, /'Card number: couldn’t read'/);
-  assert.match(app, /Set symbol:/);
-  assert.match(app, /Set code:/);
-  assert.match(app, /'Set symbol\/code: couldn’t read'/);
-  assert.match(app, /<p>\$\{number\}<\/p><p>\$\{symbol\}<\/p>/);
-  assert.doesNotMatch(app, /Read number:/);
-  // Number result shows while symbol check still runs.
-  assert.match(app, /symbolChecking: true/);
-  assert.match(app, /'Set symbol\/code: checking…'/);
-  // Footer sits after the search results, at the bottom of the sheet.
-  assert.ok(app.indexOf('id="scanResults"') <
-            app.indexOf("${scanTieBreakReadoutHtml(entry)}"));
-  // Cleared when a card is chosen and on a fresh identify; only the
-  // enhanced tie-breaker path sets it (hash/manual never do).
-  assert.match(app, /entry\.card = card;\s+entry\.tieBreak = null;/);
-  assert.equal((app.match(/entry\.tieBreak =(?!=)/g) || []).length, 6);
-});
 
 test("real photo regression: Absol 063/094 tight zone + padding reads number", () => {
   // Fixture is the bottom-left crop of the straightened card from
