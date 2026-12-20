@@ -1273,7 +1273,24 @@ body.drawer-open{overflow:hidden}
   border:1px solid var(--card-line)}
 html[data-theme="light"] .set-tile-logo{background:#fdf6d8}
 .set-tile-logo img{max-width:100%; max-height:100%; object-fit:contain; display:block}
-.set-tile-name{margin-top:11px; font-size:16px; font-weight:700; line-height:1.25}
+/* Generated fallback logo (no official artwork): black/yellow site tile,
+   Blinker name, symbol chip when the set has one. Hidden while a real
+   logo image is present; shown when missing or the image fails. */
+.set-logo-fallback{display:none}
+.logo-fallback{background:radial-gradient(ellipse farthest-corner at 14% 6%,#ffd400 0%,#c79a00 14%,#0a0a08 42%,#141310 62%,#7a5c00 84%,#e8b400 100%) !important;
+  border-color:#7a5c00}
+.logo-fallback .set-logo-fallback{display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:7px; width:100%; height:100%; min-width:0; text-align:center}
+.set-logo-fallback .set-symbol{margin:0; width:30px; height:30px; border-radius:8px}
+.set-logo-fallback strong{font-family:Blinker,"Avenir Next","Segoe UI",system-ui,sans-serif;
+  font-size:clamp(14px,1.6vw,20px); font-weight:800; line-height:1.12; letter-spacing:.02em;
+  text-transform:uppercase; color:#fff8dc; text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.55);
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  overflow-wrap:break-word; max-width:100%}
+.set-tile-name{display:flex; align-items:center; gap:8px; margin-top:11px;
+  font-size:16px; font-weight:700; line-height:1.25; min-width:0}
+.set-tile-name>span:last-child{min-width:0; overflow-wrap:break-word}
+.set-tile-name .set-symbol{margin:0; flex:0 0 auto; width:28px; height:28px; border-radius:7px}
 .set-tile-meta{margin-top:3px; color:var(--muted); font-size:13px}
 .set-tile-count{margin-top:2px; color:var(--ink); font-size:13px; font-weight:600}
 .set-tile-value{margin-top:2px; color:var(--muted); font-size:13px; font-weight:600}
@@ -1862,7 +1879,10 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   .catalogue-results.set-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
   .set-tile{padding:10px}
   .set-tile-logo{height:72px; padding:8px}
-  .set-tile-name{font-size:14.5px; margin-top:9px}
+  .set-logo-fallback strong{font-size:12.5px}
+  .set-logo-fallback .set-symbol{width:22px; height:22px; border-radius:6px}
+  .set-tile-name{font-size:14.5px; margin-top:9px; gap:6px}
+  .set-tile-name .set-symbol{width:24px; height:24px; border-radius:6px}
   .set-tile-meta,.set-tile-count,.set-tile-value{font-size:12px}
   .catalogue-set-head{padding:12px}
   .catalogue-set-head-main{gap:12px}
@@ -2101,6 +2121,8 @@ body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .p
 @media (max-width:640px){
   .panel{padding:12px; margin-bottom:12px}
   .catalogue-set-head-logo{flex:0 0 96px; min-width:0; height:56px; padding:6px 8px}
+  .catalogue-set-head-logo .set-logo-fallback strong{font-size:10.5px; -webkit-line-clamp:2}
+  .catalogue-set-head-logo .set-logo-fallback .set-symbol{display:none}
   .catalogue-set-head-text h2{font-size:19px}
   .detail-img-wrap{margin-top:12px; padding:12px 10px 10px}
   .detail-img{width:min(240px,72vw)}
