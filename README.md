@@ -1739,3 +1739,13 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   test/graph-range.test.js loads the real frontend in a vm and
   renders a two-point portfolio graph. Cache-bust ?v=2026-12-19ad.
   Tests 182/182.
+
+### Drawer drag-to-reorder (2026-12-19)
+- Thomas: Edit order should drag portfolios instead of up/down
+  arrows. Arrows removed; each row gets a drag handle (⠿,
+  touch-action:none) in edit mode. Pointer events (touch + mouse):
+  dragged row lifts/follows, siblings shift to open the drop gap,
+  drop persists via existing POST /api/portfolios/reorder,
+  pointercancel reverts with no write. Keyboard: focus handle +
+  ArrowUp/ArrowDown. Info Portfolios line updated.
+  Cache-bust ?v=2026-12-19ae. Tests 183/183.

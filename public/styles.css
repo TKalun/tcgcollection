@@ -2079,8 +2079,6 @@ body:not(.authed) .lists-tab,body:not(.authed) .back-to-top,body:not(.authed) .p
 .scan-search-row button{flex:0 0 auto; min-height:46px}
 .scan-unidentified{display:flex; align-items:center; justify-content:center; width:54px; aspect-ratio:600/825; border-radius:6px; background:var(--surface-2); color:var(--gold-text); font-size:22px; font-weight:700; overflow:hidden}
 .scan-unidentified img{width:100%; height:100%; object-fit:cover}
-.reorder-btns{display:flex; gap:4px}
-.reorder-btns button{flex:0 0 40px; width:40px; padding:0; color:var(--gold-text); font-size:16px}
 .graph-svg{width:100%; height:auto; display:block}
 .detail-source-notes{color:var(--muted); font-size:13.5px; overflow-wrap:anywhere}
 .import-undo-row{display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px}

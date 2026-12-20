@@ -526,10 +526,7 @@ function renderDrawer() {
       : num(p.value_usd);
     const meta = `${p.unique_cards ?? 0} cards · Total: ${p.total_qty ?? 0}${value != null ? ` · ${moneyText(value)}` : ''}`;
     const actions = state.editOrder
-      ? `<span class="reorder-btns">
-           <button type="button" data-action="reorder" data-id="${p.id}" data-dir="-1" aria-label="Move ${esc(p.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
-           <button type="button" data-action="reorder" data-id="${p.id}" data-dir="1" aria-label="Move ${esc(p.name)} down" ${i === state.portfolios.length - 1 ? 'disabled' : ''}>↓</button>
-         </span>`
+      ? `<button type="button" class="drag-handle" data-drag-id="${p.id}" aria-label="Drag ${esc(p.name)} to reorder">⠿</button>`
       : `<button type="button" class="rename-list" data-action="rename-portfolio" data-id="${p.id}" aria-label="Rename ${esc(p.name)}">✎</button>
          ${p.locked ? '' : `<button type="button" class="del-list" data-action="delete-portfolio" data-id="${p.id}" aria-label="Delete ${esc(p.name)}">×</button>`}`;
     return `<li><button type="button" class="list-btn" data-action="pick-portfolio" data-id="${p.id}"
@@ -537,6 +534,60 @@ function renderDrawer() {
         <span class="list-btn-main"><span class="list-name">${esc(p.name)}${p.locked ? ' 🔒' : ''}</span><small>${esc(meta)}</small></span>
       </button>${actions}</li>`;
   }).join('');
+}
+/* Drag-to-reorder (Edit order): pointer events cover touch + mouse.
+   The dragged row lifts and follows the pointer; siblings shift to
+   open the gap it would drop into. Order persists on drop via the
+   existing reorder API; pointercancel reverts with no write. */
+let portfolioDrag = null;
+async function persistPortfolioOrder() {
+  try { await apiPost('/api/portfolios/reorder', { ids: state.portfolios.map((p) => p.id) }); }
+  catch (err) { $('drawerStatus').textContent = err.message; loadPortfolios(); }
+}
+function portfolioDragStart(e) {
+  const handle = e.target.closest('[data-drag-id]');
+  if (!handle || !state.editOrder || portfolioDrag) return;
+  const row = handle.closest('li');
+  const rows = [...$('drawerListMenu').children].filter((el) => el.querySelector('[data-drag-id]'));
+  const from = rows.indexOf(row);
+  if (from < 0) return;
+  e.preventDefault();
+  const rects = rows.map((el) => el.getBoundingClientRect());
+  portfolioDrag = { id: Number(handle.dataset.dragId), row, rows, rects, from, to: from,
+    startY: e.clientY, pointerId: e.pointerId };
+  row.classList.add('dragging-row');
+  rows.forEach((el) => { if (el !== row) el.classList.add('reorder-shift'); });
+  handle.setPointerCapture?.(e.pointerId);
+}
+function portfolioDragMove(e) {
+  const d = portfolioDrag;
+  if (!d || e.pointerId !== d.pointerId) return;
+  e.preventDefault();
+  const dy = e.clientY - d.startY;
+  const centre = d.rects[d.from].top + d.rects[d.from].height / 2 + dy;
+  let to = d.from;
+  d.rects.forEach((r, i) => { if (centre > r.top + r.height / 2) to = Math.max(to, i); });
+  d.rects.forEach((r, i) => { if (centre < r.top + r.height / 2) to = Math.min(to, i); });
+  d.to = to;
+  const gap = d.rows.length > 1 ? d.rects[1].top - d.rects[0].bottom : 0;
+  const shift = d.rects[d.from].height + gap;
+  d.rows.forEach((el, i) => {
+    if (el === d.row) el.style.transform = `translateY(${dy}px)`;
+    else if (d.from < to && i > d.from && i <= to) el.style.transform = `translateY(${-shift}px)`;
+    else if (d.from > to && i < d.from && i >= to) el.style.transform = `translateY(${shift}px)`;
+    else el.style.transform = '';
+  });
+}
+function portfolioDragEnd(e, commit) {
+  const d = portfolioDrag;
+  if (!d || (e && e.pointerId !== d.pointerId)) return;
+  portfolioDrag = null;
+  d.rows.forEach((el) => { el.style.transform = ''; el.classList.remove('dragging-row', 'reorder-shift'); });
+  if (!commit || d.to === d.from) return;
+  const [moved] = state.portfolios.splice(d.from, 1);
+  state.portfolios.splice(d.to, 0, moved);
+  renderDrawer();
+  persistPortfolioOrder();
 }
 function openDrawer() {
   $('listsDrawer').classList.add('open');
@@ -2036,6 +2087,22 @@ function bindEvents() {
   $('closeDrawer').addEventListener('click', closeDrawer);
   $('drawerBackdrop').addEventListener('click', closeDrawer);
   $('drawerEditOrderBtn').addEventListener('click', () => { state.editOrder = !state.editOrder; renderDrawer(); });
+  $('drawerListMenu').addEventListener('pointerdown', portfolioDragStart);
+  $('drawerListMenu').addEventListener('pointermove', portfolioDragMove);
+  $('drawerListMenu').addEventListener('pointerup', (e) => portfolioDragEnd(e, true));
+  $('drawerListMenu').addEventListener('pointercancel', (e) => portfolioDragEnd(e, false));
+  $('drawerListMenu').addEventListener('keydown', (e) => {
+    const handle = e.target.closest?.('[data-drag-id]');
+    if (!handle || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const i = state.portfolios.findIndex((p) => p.id === Number(handle.dataset.dragId));
+    const j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    if (i < 0 || j < 0 || j >= state.portfolios.length) return;
+    [state.portfolios[i], state.portfolios[j]] = [state.portfolios[j], state.portfolios[i]];
+    renderDrawer();
+    document.querySelector(`[data-drag-id="${handle.dataset.dragId}"]`)?.focus();
+    persistPortfolioOrder();
+  });
   $('drawerAddListBtn').addEventListener('click', addPortfolio);
   $('drawerNewListName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addPortfolio(); });
   $('drawerImportBtn').addEventListener('click', openImport);
@@ -2204,16 +2271,6 @@ async function onActionClick(e) {
     case 'pick-portfolio': pickPortfolio(id); break;
     case 'rename-portfolio': openRename(id); break;
     case 'delete-portfolio': openDelete(id); break;
-    case 'reorder': {
-      const i = state.portfolios.findIndex((p) => p.id === id);
-      const j = i + Number(t.dataset.dir);
-      if (i < 0 || j < 0 || j >= state.portfolios.length) break;
-      [state.portfolios[i], state.portfolios[j]] = [state.portfolios[j], state.portfolios[i]];
-      renderDrawer();
-      try { await apiPost('/api/portfolios/reorder', { ids: state.portfolios.map((p) => p.id) }); }
-      catch (err) { $('drawerStatus').textContent = err.message; loadPortfolios(); }
-      break;
-    }
     case 'focus-new-portfolio': openDrawer(); $('drawerNewListName').focus(); break;
     case 'open-import': openImport(); break;
     case 'goto-catalogue': location.hash = '#catalogue'; break;
