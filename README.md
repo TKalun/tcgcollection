@@ -1528,3 +1528,22 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   correct TCGplayer images; Absol top-1 clean/sleeve/toploader
   0.947/0.941/0.949, Pikachu Celebrations top-1 0.861/0.824/0.820
   (offline replica, unchanged/improved).
+
+### Explore gallery set symbols + generated fallback logos (2026-12-19)
+- Thomas: add set symbols to all sets on the Explore default page, and
+  create logos for sets that don't have one. Gallery tiles now show
+  the set symbol (28px desktop / 24px mobile, light chip) beside the
+  set name; API already supplied symbol_url (187/222 coverage), missing
+  symbols render nothing. No extra reads.
+- Logo audit (Dec 18 report): 184/222 sets have a logo, 38 missing —
+  mostly Trainer Kits, promos and exclusives (e.g. Deck Exclusives,
+  Prize Pack Series Cards, World Championship Decks, Burger King
+  Promos, Jumbo Cards, Miscellaneous Cards & Products, ME07: Flowing
+  Fists). Those sets now get a generated fallback logo tile:
+  black/yellow site-style gradient, Blinker uppercase set name, symbol
+  chip when the set has one — deliberately not fake official artwork
+  (Info says so). Used in the Explore gallery and the set head, and
+  revealed if a real logo image fails to load. Deterministic CSS, no
+  image assets.
+- Info Explore line + generated-tile note updated. Cache-bust
+  ?v=2026-12-19v. Tests 199/199. No D1 writes.

@@ -241,6 +241,17 @@ function finishChip(card) {
 function setSymbol(url) {
   return url ? `<span class="set-symbol" aria-hidden="true"><img src="${esc(url)}" alt="" loading="lazy" onerror="this.parentNode.remove()"></span>` : '';
 }
+/* Generated fallback logo tile for sets with no official logo artwork
+   (38/222 at audit 2026-12-19: Trainer Kits, promos, Deck Exclusives…).
+   Site-styled black/yellow Blinker name tile — deliberately not fake
+   official artwork. Deterministic: same set name, same tile. Also
+   revealed if a real logo image fails to load. */
+function setLogoTile(s, cls) {
+  const fallback = `<span class="set-logo-fallback" aria-hidden="true">${setSymbol(s.symbol_url)}<strong>${esc(s.name)}</strong></span>`;
+  return `<span class="${cls}${s.logo_url ? '' : ' logo-fallback'}">${s.logo_url
+    ? `<img src="${esc(s.logo_url)}" alt="" loading="lazy" onerror="this.parentNode.classList.add('logo-fallback');this.remove()">`
+    : ''}${fallback}</span>`;
+}
 function thumbImg(card, cls, eager) {
   const alt = esc(card.name || 'Card');
   if (!card.image_url) return `<span class="${cls || 'thumb-img'} img-failed" role="img" aria-label="${alt}">${alt}</span>`;
@@ -735,10 +746,8 @@ function renderSetGallery() {
   }
   el.innerHTML = `<div class="set-gallery-head"><span>${sets.length} sets</span></div>` + sets.map((s) => `
     <button type="button" class="set-tile" data-action="open-set" data-id="${s.group_id}">
-      <span class="set-tile-logo">${s.logo_url
-        ? `<img src="${esc(s.logo_url)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(s.name).replace(/'/g, '')}'))">`
-        : `<strong>${esc(s.name)}</strong>`}</span>
-      <span class="set-tile-name">${esc(s.name)}</span>
+      ${setLogoTile(s, 'set-tile-logo')}
+      <span class="set-tile-name">${setSymbol(s.symbol_url)}<span>${esc(s.name)}</span></span>
       ${s.published_on ? `<span class="set-tile-meta">${esc(String(s.published_on).slice(0, 4))}</span>` : ''}
       <span class="set-tile-count">Progress: ${s.owned_unique ?? 0}/${s.set_size ?? '?'}</span>
       <span class="set-tile-value">Set Value <b>${money(s.set_value_usd)}</b></span>
@@ -756,7 +765,7 @@ function renderCatalogueCards(appendedCards, previousCount) {
     const s = state.catalogue.setInfo;
     head.hidden = false;
     head.innerHTML = `<div class="catalogue-set-head-main">
-      <span class="catalogue-set-head-logo">${s.logo_url ? `<img src="${esc(s.logo_url)}" alt="">` : `<strong>${esc(s.name)}</strong>`}</span>
+      ${setLogoTile(s, 'catalogue-set-head-logo')}
       <span class="catalogue-set-head-text"><h2>${setSymbol(s.symbol_url)}${esc(s.name)}</h2>
       <p class="catalogue-set-head-meta">Progress: <strong>${s.owned_unique ?? 0}/${s.set_size ?? '?'}</strong>${s.published_on ? ` · ${esc(String(s.published_on).slice(0, 4))}` : ''} · Set Value <b>${money(s.set_value_usd)}</b></p></span></div>`;
   } else head.hidden = true;
