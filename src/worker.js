@@ -162,8 +162,9 @@ async function authStart(req, env) {
   const state = randomToken();
   const verifier = randomToken() + randomToken();
   const challenge = await sha256(verifier);
-  await env.DB.prepare("INSERT INTO oauth_states (state, code_verifier) VALUES (?, ?)")
-    .bind(state, verifier).run();
+  const app = new URL(req.url).searchParams.get("app") === "1";
+  await env.DB.prepare("INSERT INTO oauth_states (state, code_verifier, redirect_to) VALUES (?, ?, ?)")
+    .bind(state, verifier, app ? "app" : "/").run();
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.searchParams.set("client_id", env.GOOGLE_CLIENT_ID);
   url.searchParams.set("redirect_uri", `${appOrigin(req, env)}/api/auth/callback`);
@@ -179,7 +180,7 @@ async function authCallback(req, env) {
   const params = new URL(req.url).searchParams;
   const code = params.get("code"), state = params.get("state");
   if (!code || !state) return err(400, "missing code/state");
-  const saved = await env.DB.prepare("SELECT code_verifier FROM oauth_states WHERE state = ?")
+  const saved = await env.DB.prepare("SELECT code_verifier, redirect_to FROM oauth_states WHERE state = ?")
     .bind(state).first();
   if (!saved) return err(400, "unknown or expired state");
   await env.DB.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
@@ -219,12 +220,42 @@ async function authCallback(req, env) {
   await env.DB.prepare(
     "INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, datetime('now', ?))")
     .bind(await sha256(token), userId, `+${SESSION_DAYS} days`).run();
+  if (saved.redirect_to === "app") {
+    // Android app: Google blocks OAuth in embedded WebViews, so sign-in
+    // happens in the browser and returns via a one-time exchange code
+    // (hashed at rest, session token never stored or put in the URL).
+    const code = randomToken();
+    await env.DB.prepare(
+      "INSERT INTO oauth_states (state, code_verifier, redirect_to) VALUES (?, ?, 'app-exchange')")
+      .bind(await sha256(code), await sha256(token)).run();
+    return Response.redirect(`kaluntcg://auth?code=${encodeURIComponent(code)}`, 302);
+  }
   return new Response(null, {
     status: 302,
     headers: {
       location: "/",
       "set-cookie": `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}`,
     },
+  });
+}
+
+async function authAppExchange(req, env) {
+  const { code } = await req.json().catch(() => ({}));
+  if (!code) return err(400, "code required");
+  const row = await env.DB.prepare(
+    "SELECT code_verifier FROM oauth_states WHERE state = ? AND redirect_to = 'app-exchange' AND created_at > datetime('now', '-10 minutes')")
+    .bind(await sha256(code)).first();
+  if (!row) return err(401, "invalid or expired code");
+  await env.DB.prepare("DELETE FROM oauth_states WHERE state = ?").bind(await sha256(code)).run();
+  // Rotate: the session id stored during callback is replaced so the
+  // token the app receives was never persisted anywhere.
+  const token = randomToken();
+  const r = await env.DB.prepare(
+    "UPDATE sessions SET id = ? WHERE id = ? AND revoked_at IS NULL AND expires_at > datetime('now')")
+    .bind(await sha256(token), row.code_verifier).run();
+  if (!r.meta.changes) return err(401, "session expired");
+  return json({ ok: true }, 200, {
+    "set-cookie": `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}`,
   });
 }
 
@@ -311,7 +342,7 @@ async function portfoliosReorder(req, env, user) {
 // response carries ALL holdings for the card (every finish) so the client
 // can re-sync its tile/detail in one step.
 async function holdingsAdjust(req, env, user) {
-  const { portfolioId, productId, delta, setConditionQty, finish: rawFinish } =
+  const { portfolioId, productId, delta, setConditionQty, condition: rawCondition, finish: rawFinish } =
     await req.json().catch(() => ({}));
   const owned = await env.DB.prepare("SELECT id FROM portfolios WHERE id = ? AND user_id = ?")
     .bind(portfolioId, user.id).first();
@@ -328,6 +359,15 @@ async function holdingsAdjust(req, env, user) {
       if (!Number.isInteger(qty) || qty < 0) return err(400, `invalid quantity for ${c}`);
       if (qty > 0) next.push({ condition: c, qty });
     }
+  } else if (rawCondition) { // Scan Add-all: add delta copies at a chosen condition
+    if (!CONDITIONS.includes(rawCondition)) return err(400, `invalid condition ${rawCondition}`);
+    if (!Number.isInteger(delta) || delta <= 0) return err(400, "delta must be a positive integer");
+    const { results } = await env.DB.prepare(
+      "SELECT condition, qty FROM holdings WHERE portfolio_id = ? AND product_id = ? AND finish = ?")
+      .bind(portfolioId, productId, finish).all();
+    const by = Object.fromEntries(results.map((h) => [h.condition, h.qty]));
+    by[rawCondition] = (by[rawCondition] || 0) + delta;
+    next = CONDITIONS.filter((c) => by[c] > 0).map((c) => ({ condition: c, qty: by[c] }));
   } else {
     if (!Number.isInteger(delta) || delta === 0) return err(400, "delta must be a non-zero integer");
     const { results } = await env.DB.prepare(
@@ -1391,6 +1431,7 @@ export default {
     try {
       if (path === "/api/auth/google") return authStart(req, env);
       if (path === "/api/auth/callback") return authCallback(req, env);
+      if (path === "/api/auth/app-exchange" && req.method === "POST") return authAppExchange(req, env);
       if (!path.startsWith("/api/")) return err(404, "not found"); // Pages serves the frontend
       const user = await currentUser(req, env);
       if (path === "/api/me") return user ? json({ user }) : err(401, "not signed in");
