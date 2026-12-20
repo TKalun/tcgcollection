@@ -565,7 +565,7 @@ export function cardcorpusSetFor(groupName, ccSets) {
 // Keyed by TCGplayer group_id; the Worker overrides logo_url with these
 // and ingest records them (logo_source='custom') on a full catalogue run.
 export const CUSTOM_SET_LOGOS = {
-  24382: "/set-logos/sve.svg", // SVE: Scarlet & Violet Energies
+  24382: "/set-logos/sve.svg?v=2", // SVE: Scarlet & Violet Energies
   24461: "/set-logos/mee.svg", // MEE: Mega Evolution Energies
 };
 // TCGdex first, CardCorpus fills only the missing piece, else placeholder.
