@@ -66,8 +66,8 @@ test("mobile page nav: five weighted columns, lighter icons and labels", () => {
   assert.match(mobile, /\.page-nav\{gap:2px; padding:4px; grid-template-columns:1\.35fr 1fr \.95fr \.95fr \.62fr\}/);
   assert.doesNotMatch(mobile, /grid-template-columns:1\.35fr 1fr \.62fr \.95fr \.95fr \.62fr/);
   assert.match(mobile, /\.page-nav a\{[^}]*font-weight:600;/);
-  assert.match(mobile, /\.page-nav-icon :is\(path,rect,circle\)\{stroke-width:1\.7\}/);
-  assert.match(mobile, /\.page-nav-icon path\[stroke-width="2\.8"\]\{stroke-width:2\.4\}/);
+  assert.match(mobile, /\.page-nav-icon :is\(path,rect,circle\)\{stroke-width:1\}/);
+  assert.match(mobile, /\.page-nav-icon path\[stroke-width="2\.8"\]\{stroke-width:1.4\}/);
   // Desktop keeps its larger, bolder treatment.
   assert.match(css, /\.page-nav a\{[^}]*font-size:15px; font-weight:700;/);
   assert.match(css, /\.page-nav-icon\{width:22px; height:22px;/);
