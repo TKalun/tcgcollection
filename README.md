@@ -1683,3 +1683,23 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   the D1 updates are what lands this now; ingest fix prevents
   recurrence on full runs. Tests 206/206. No public files changed,
   cache-bust unchanged ?v=2026-12-19aa.
+
+### No-image card placeholder (2026-12-19)
+- Thomas screenshot: Blaziken 14/111 (National Championships) [Staff]
+  tile showed tiny alt text top-left, RAW N/A; most notable in World
+  Championship Decks. Cause: no image exists at source (TCGplayer
+  imageCount 0, no TCGdex image; 751/28,848 singles missing, WCD
+  411 imageCount-0 products, League & Championship 36) and the
+  placeholder span had no centred card-shaped box; onerror removed
+  src, leaving a broken img alt artifact.
+- Fix: thumbImg renders a card-aspect placeholder tile (name,
+  set · #number, "No image", dashed border, centred) for null
+  image_url, and onerror swaps the img for the same tile via
+  data-ph/outerHTML (alt="" since name is adjacent). Small-thumb
+  contexts (Insight change-thumb 40px, Scan album 54/47px) size the
+  placeholder like the img and hide the set line. Detail sheet gets
+  the larger variant. Cache-bust ?v=2026-12-19ab.
+- Audit: random 240 TCGplayer imageCount>=1 URLs all HTTP 200;
+  known exceptions Okidogi 111/167 (551683) and Umbreon 059 Cosmos
+  Holo (654638) return 403 despite imageCount 1 — onerror placeholder
+  now covers them in the UI.
