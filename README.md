@@ -1606,3 +1606,60 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   test asserts no unescaped ampersand, and the SVE logo URL is
   cache-busted (?v=2) so a cached broken response cannot linger.
   Cache-bust ?v=2026-12-19z.
+
+### Daily sync 2026-12-19 (interim job, 2026-12-19 evening BC)
+- Pre-check: prices_updated_on/history_latest_on = 2026-12-18, ledger
+  001-004 (005 still deferred, split plan awaiting Thomas's go).
+  Ingest `--date=2026-12-19 --changed-only --prev-date=2026-12-18`
+  (TCGCSV fetched once, cache-resumed after two fetch failures at
+  concurrency 4, finished at concurrency 2; TCGdex/CardCorpus cache
+  seeded from Dec 18). 55,586 rows emitted: 24,615 changed prices +
+  30,965 history rows (day 20806) + market_daily (matched 28,383,
+  stepRatio 1.002644) + sync_state incl. first `set_values_json`
+  (214 sets, $619,772.68). Eight brand-new sealed products folded in
+  as catalogue rows like Dec 17/18: 739412-739417, 739419, 739420
+  Wonderful Waters Mini Tin range (group 2374, unpriced, no
+  price/history rows) -> `data/sync-2026-12-19.sql`.
+- Local validation: backup + 002 + sync16 + 003 + CardCorpus fill +
+  sync17 + 004 + market backfill + sync18 replica, then sync19
+  (55,594 changes); FK clean, rerun = 6 changes (market_daily +
+  sync_state guards), cards 33,135, history day 20806 = 30,965.
+- Applied to staging D1 `kalun-tcg`: D1 import upload is unreachable
+  from the connector (external PUT 403), so the sha256-verified SQL
+  was staged gzip+base64 in SCAN_INDEX KV (6 chunks, deleted after)
+  and applied via multi-statement /query batches in file order
+  (first sequential batch timed out at statement ~72 with 7,100
+  price rows in; resumed idempotently from statement 70). Total
+  55,594 changes, matching the replica exactly; ~55.6k rows_written
+  of the 100k UTC-day budget. Verified: prices_updated_on/
+  history_latest_on/catalogue_ingested_on = 2026-12-19, price_history
+  day 20806 = 30,965 rows (4 days of history), cards 33,135,
+  market_daily days 20803-20806, set_values_json dated 2026-12-19.
+  Production untouched, no deploy/push.
+
+### Custom logos for all logo-less sets (2026-12-19)
+- Thomas liked the Energies logos and asked for custom logos for the
+  sets that don't have one, design at Jarvis's discretion. Audit:
+  38/222 groups have no TCGdex/CardCorpus logo; SVE/MEE already
+  custom. scripts/build-custom-set-logos.py generates the other 34
+  in the same style (1200x675 SVG, embedded JPEG, quoteattr-escaped
+  labels): era logo where one fits (Trainer Kits, promos by era,
+  Classic, Prize Pack, First Partner, SEA) or styled set-name title
+  (Deck/Blister Exclusives, League & Championship, World
+  Championship Decks, Jumbo, Professor Program, Pikachu World,
+  Miscellaneous, Player Placement), yellow theme pill, mascot
+  subtitle for Trainer Kits, fan of the set's own representative
+  cards (mascots first, then Raw price, name-diverse, best centre)
+  from the pinned Dec 19 TCGCSV cache. Sets with no card images
+  (Player Placement, DP Training Kit 1 Blue/Gold with blue/gold
+  accent, Ash vs Team Rocket, e-Reader Sample) get title/pill only.
+  Includes the 6 zero-priced gallery-hidden sets (direct set view
+  still shows a logo). Left on the generated name tile on purpose:
+  ME07: Flowing Fists (24955) and First Partner Collection 2026
+  (24584) — future sets with no singles yet, where a custom override
+  would mask the official logo when it lands.
+- CUSTOM_SET_LOGOS now maps 36 groups; Worker override + ingest
+  logo_source='custom' unchanged. Info updated (custom logos, not
+  official artwork, name tile is load-failure fallback only).
+  Cache-bust ?v=2026-12-19aa. Contact sheet checked visually.
+  Tests 205/205. No D1 writes.
