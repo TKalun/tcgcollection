@@ -558,6 +558,16 @@ export function cardcorpusSetFor(groupName, ccSets) {
   const hits = (ccSets || []).filter((s) => normSetKey(s.name) === key);
   return hits.length === 1 ? { set: hits[0], kind: "clean" } : null;
 }
+// Custom Energies logos (Thomas, 2026-12-19): SVE/MEE have no official
+// logo artwork in TCGdex or CardCorpus, so the site serves generated
+// composites (era logo + fan of the set's energy cards, ENERGIES label)
+// from public/set-logos/, built by scripts/build-energy-logos.py.
+// Keyed by TCGplayer group_id; the Worker overrides logo_url with these
+// and ingest records them (logo_source='custom') on a full catalogue run.
+export const CUSTOM_SET_LOGOS = {
+  24382: "/set-logos/sve.svg", // SVE: Scarlet & Violet Energies
+  24461: "/set-logos/mee.svg", // MEE: Mega Evolution Energies
+};
 // TCGdex first, CardCorpus fills only the missing piece, else placeholder.
 export function pickSetArtwork(dexLogo, dexSymbol, ccSet) {
   const logo = dexLogo ? { url: dexLogo, source: "tcgdex" }

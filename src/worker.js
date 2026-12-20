@@ -9,7 +9,7 @@ import {
   FX_FALLBACK, parseFxCache, isFxCacheFresh, computeMarketIndex,
   canonicalFinishName, defaultFinishSubType, resolveFinish,
   isoDay, centsToUsd, cardSearchSql, marketAggregates, searchFtsQuery,
-  escapeLike, SEARCH_WORD_TOKENS,
+  escapeLike, SEARCH_WORD_TOKENS, CUSTOM_SET_LOGOS,
 } from "./lib.js";
 import {
   fetchShowcase, toImportRows, ShowcaseError, validateClientShowcaseRows,
@@ -475,6 +475,9 @@ async function catalogueSets(env, user, url) {
     for (const x of sets) if (x.set_size == null) x.set_size = sizes[x.group_id] || 0;
   }
   sets = sets.filter((x) => x.set_size > 0);
+  // Custom Energies logos override the (null) stored logo_url; no D1
+  // write needed and ingest records the same paths on a full run.
+  for (const x of sets) if (CUSTOM_SET_LOGOS[x.group_id]) x.logo_url = CUSTOM_SET_LOGOS[x.group_id];
   // Progress: owned distinct cards for this portfolio only.
   const ownedByGroup = new Map();
   if (portfolioId != null) {

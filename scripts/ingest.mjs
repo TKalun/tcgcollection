@@ -42,7 +42,7 @@ import {
   baseCardName, parseCsv, pickCardImage, historyRowsForDay,
   resolvePublishedOn, cardcorpusSetFor, pickSetArtwork,
   buildSearchText, marketAggregates, dayNumber, setValuesFromCatalogue,
-  CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES,
+  CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES, CUSTOM_SET_LOGOS,
 } from "../src/lib.js";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -392,8 +392,13 @@ for (let gi = 0; gi < groupData.length; gi++) {
   // CardCorpus fills only what TCGdex lacks (clean + parent-subset artwork;
   // ambiguous groups map to null and keep the placeholder).
   const cc = cardcorpusSetFor(group.name, ccSets);
-  const { logo, logoSource, symbol, symbolSource } =
+  let { logo, logoSource, symbol, symbolSource } =
     pickSetArtwork(dexLogo, dexSymbol, cc?.set);
+  // Custom Energies logos (generated composites in public/set-logos/).
+  if (CUSTOM_SET_LOGOS[group.groupId]) {
+    logo = CUSTOM_SET_LOGOS[group.groupId];
+    logoSource = "custom";
+  }
   if (logoSource === "cardcorpus") report.logoCardcorpus = (report.logoCardcorpus || 0) + 1;
   if (symbolSource === "cardcorpus") report.symbolCardcorpus = (report.symbolCardcorpus || 0) + 1;
   const hasSingles = products.some((p) => classifyProduct(p) === "single");
