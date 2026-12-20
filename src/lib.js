@@ -616,6 +616,26 @@ export function pickSetArtwork(dexLogo, dexSymbol, ccSet) {
   return { logo: logo.url, logoSource: logo.source,
            symbol: symbol.url, symbolSource: symbol.source };
 }
+// TCGdex logo/symbol fields are extensionless base URLs; ingest appends a
+// format. A present field does NOT guarantee that format exists: Furious
+// Fists (xy3) and Undaunted (hgss3) logo.webp 404 while logo.png serves
+// (Thomas spotted both missing 2026-12-19; the broken .webp URL also
+// blocked the CardCorpus fallback). Ingest HEAD-probes each format and
+// passes the verdicts here: first format probing 200 wins; if every
+// probed format misses, return null so CardCorpus/placeholder fills in.
+// Unprobed (offline cache gap) keeps the preferred format, as before.
+export function pickDexArtworkUrl(base, probes, formats) {
+  if (!base) return null;
+  let probed = false;
+  for (const fmt of formats) {
+    const url = `${base}.${fmt}`;
+    if (probes && url in probes) {
+      probed = true;
+      if (probes[url] === 200) return url;
+    }
+  }
+  return probed ? null : `${base}.${formats[0]}`;
+}
 // TCGdex join overrides where name variants misjoin: "SM Base Set" variants
 // collapse to "base set" and uniquely name-match base1 (wrong logo, wrong
 // cards); the real TCGdex set is sm1 "Sun & Moon" (logo+symbol both exist).

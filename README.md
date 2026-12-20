@@ -1663,3 +1663,23 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   official artwork, name tile is load-failure fallback only).
   Cache-bust ?v=2026-12-19aa. Contact sheet checked visually.
   Tests 205/205. No D1 writes.
+
+### Furious Fists / Undaunted logos missing (2026-12-19)
+- Thomas: XY - Furious Fists and Undaunted show no official logo.
+  Cause: joins were right (xy3/hgss3, CardCorpus clean too) and both
+  sources list a logo, but ingest appended `.webp` to TCGdex's
+  extensionless logo base without probing when the field was present —
+  xy3/hgss3 `logo.webp` 404 while `logo.png` serves, and the broken
+  URL blocked the CardCorpus fallback, so the generated name tile
+  showed. Same class: WoTC Promo `logo.webp` 404 / `logo.png` serves;
+  Pitch Black + McDonald's 25th `symbol.png`/`symbol.webp` 404 with
+  CardCorpus symbols available.
+- Fix: ingest HEAD-probes logo webp+png and symbol png+webp for every
+  joined set (lib `pickDexArtworkUrl`: first 200 wins, all-miss falls
+  through to CardCorpus). Audit of all 148 TCGdex logo.webp / 148
+  symbol.png URLs found only those five broken. Staging D1 minimal
+  updates: 1481/1403/1418 logo_url -> .png, 24688/2782 symbol_url ->
+  CardCorpus (5 rows written). Changed-only sync drops sets rows, so
+  the D1 updates are what lands this now; ingest fix prevents
+  recurrence on full runs. Tests 206/206. No public files changed,
+  cache-bust unchanged ?v=2026-12-19aa.

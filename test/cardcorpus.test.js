@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
-  cardcorpusSetFor, pickSetArtwork, cardcorpusImageUrl,
+  cardcorpusSetFor, pickSetArtwork, pickDexArtworkUrl, cardcorpusImageUrl,
   CARDCORPUS_AMBIGUOUS, CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES,
   resolvePublishedOn,
 } from "../src/lib.js";
@@ -120,4 +120,21 @@ test("migration 003: provenance columns + backfill, guard refuses rerun", () => 
     { group_id: 2, logo_source: null, symbol_source: null, cardcorpus_id: null },
   ]);
   assert.throws(() => db.exec(migration), /UNIQUE|constraint/i);
+});
+
+test("pickDexArtworkUrl: probed format wins, all-miss falls through", () => {
+  const base = "https://assets.tcgdex.net/en/xy/xy3/logo";
+  // Furious Fists / Undaunted regression: logo.webp 404, logo.png serves.
+  assert.equal(pickDexArtworkUrl(base,
+    { [`${base}.webp`]: 404, [`${base}.png`]: 200 }, ["webp", "png"]),
+    `${base}.png`);
+  assert.equal(pickDexArtworkUrl(base,
+    { [`${base}.webp`]: 200, [`${base}.png`]: 200 }, ["webp", "png"]),
+    `${base}.webp`);
+  // Every probed format missing -> null, so CardCorpus can fill.
+  assert.equal(pickDexArtworkUrl(base,
+    { [`${base}.webp`]: 404, [`${base}.png`]: 404 }, ["webp", "png"]), null);
+  // Unprobed keeps the preferred format; no base stays null.
+  assert.equal(pickDexArtworkUrl(base, {}, ["webp", "png"]), `${base}.webp`);
+  assert.equal(pickDexArtworkUrl(null, {}, ["webp", "png"]), null);
 });

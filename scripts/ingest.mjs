@@ -40,7 +40,7 @@ import { fileURLToPath } from "node:url";
 import {
   classifyProduct, normKey, normNumber, normSetKey, setNameVariants,
   baseCardName, parseCsv, pickCardImage, historyRowsForDay,
-  resolvePublishedOn, cardcorpusSetFor, pickSetArtwork,
+  resolvePublishedOn, cardcorpusSetFor, pickSetArtwork, pickDexArtworkUrl,
   buildSearchText, marketAggregates, dayNumber, setValuesFromCatalogue,
   CARDCORPUS_DATE_OVERRIDES, TCGDEX_JOIN_OVERRIDES, CUSTOM_SET_LOGOS,
 } from "../src/lib.js";
@@ -300,13 +300,16 @@ function joinDexSet(group, products) {
 // Some sets omit logo/symbol/image fields even though the asset exists at the
 // standard pattern (and many genuinely 404, e.g. Trainer Gallery subsets).
 // Probe each pattern once with HEAD, cache verdicts, never reprobe today.
-// Verified patterns: logo <logo>.webp, symbol <symbol>.png, card <image>/low.webp.
+// Verified patterns: logo <logo>.{webp,png}, symbol <symbol>.{png,webp},
+// card <image>/low.webp. A present logo/symbol field does not guarantee
+// every format exists (xy3/hgss3 logo.webp 404, logo.png serves), so both
+// formats are probed for every joined set, field present or not.
 const probeFile = path.join(CACHE, "tcgdex", "asset-probes.json");
 let probes = {};
 if (existsSync(probeFile)) probes = JSON.parse(await readFile(probeFile, "utf8"));
 const dexAssetBase = (dex) => dex?.serie?.id
-  ? { logo: `https://assets.tcgdex.net/en/${dex.serie.id}/${dex.id}/logo.webp`,
-      symbol: `https://assets.tcgdex.net/univ/${dex.serie.id}/${dex.id}/symbol.png`,
+  ? { logo: `https://assets.tcgdex.net/en/${dex.serie.id}/${dex.id}/logo`,
+      symbol: `https://assets.tcgdex.net/univ/${dex.serie.id}/${dex.id}/symbol`,
       card: (localId) => `https://assets.tcgdex.net/en/${dex.serie.id}/${dex.id}/${localId}/low.webp` }
   : null;
 async function probeUrls(urls) {
@@ -363,8 +366,8 @@ const joins = groupData.map(({ group, products }) => joinDexSet(group, products)
     const dex = join.id ? dexById.get(join.id) : null;
     const base = dexAssetBase(dex);
     if (!base) continue;
-    if (!dex.logo) urls.push(base.logo);
-    if (!dex.symbol) urls.push(base.symbol);
+    urls.push(`${base.logo}.webp`, `${base.logo}.png`,
+              `${base.symbol}.png`, `${base.symbol}.webp`);
   }
   for (const dex of dexById.values()) {
     const base = dexAssetBase(dex);
@@ -385,10 +388,8 @@ for (let gi = 0; gi < groupData.length; gi++) {
   report.dexJoin[join.method]++;
   const dex = join.id ? dexById.get(join.id) : null;
   const base = dexAssetBase(dex);
-  const dexLogo = dex?.logo ? `${dex.logo}.webp`
-    : base && probes[base.logo] === 200 ? base.logo : null;
-  const dexSymbol = dex?.symbol ? `${dex.symbol}.png`
-    : base && probes[base.symbol] === 200 ? base.symbol : null;
+  const dexLogo = base ? pickDexArtworkUrl(base.logo, probes, ["webp", "png"]) : null;
+  const dexSymbol = base ? pickDexArtworkUrl(base.symbol, probes, ["png", "webp"]) : null;
   // CardCorpus fills only what TCGdex lacks (clean + parent-subset artwork;
   // ambiguous groups map to null and keep the placeholder).
   const cc = cardcorpusSetFor(group.name, ccSets);
