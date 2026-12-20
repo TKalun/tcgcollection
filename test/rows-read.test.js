@@ -168,6 +168,33 @@ test("sets gallery: ingest-precomputed set_values_json wins, stale ignored", asy
   assert.equal(again.data.sets.find((s) => s.group_id === 1).set_value_usd, 25);
 });
 
+test("sets gallery: zero-priced sets hidden from gallery, still searchable", async () => {
+  const { call } = makeEnv(`
+    INSERT INTO sets (group_id, name, abbreviation, published_on, set_size)
+      VALUES (4, 'Kids WB Promos', 'KWBP', '2004-01-01', 1);
+    INSERT INTO cards (product_id, group_id, name, number, rarity, variant, search_text)
+      VALUES (14, 4, 'Pikachu', '005/005', 'Promo', '', 'pikachu kids wb promos kwbp promo 005/005');`);
+  const { data } = await call("/api/catalogue/sets?portfolioId=1");
+  // API keeps the set (suggestions/direct set view), value null not 0.
+  const kwbp = data.sets.find((s) => s.group_id === 4);
+  assert.ok(kwbp);
+  assert.equal(kwbp.set_value_usd, null);
+  assert.equal(data.sets.filter((s) => s.set_value_usd != null).length, 2);
+  // Cards remain searchable, by name and by direct groupId set view.
+  const byName = await call("/api/catalogue/search?q=pikachu");
+  assert.ok(byName.data.cards.some((c) => c.product_id === 14));
+  const byGroup = await call("/api/catalogue/search?groupId=4");
+  assert.deepEqual(byGroup.data.cards.map((c) => c.product_id), [14]);
+  // Gallery render filters null-value sets; count follows the filter.
+  const app = readFileSync(new URL("public/app.js", root), "utf8");
+  assert.match(app, /state\.catalogue\.sets\.filter\(\(s\) => s\.set_value_usd != null\)/);
+  // Precomputed values omitting a group also mean unpriced -> null.
+  const pre = makeEnv(`INSERT INTO sync_state (key, value) VALUES
+    ('set_values_json', '{"date":"2026-12-17","values":{"1":25}}');`);
+  const preData = (await pre.call("/api/catalogue/sets")).data;
+  assert.equal(preData.sets.find((s) => s.group_id === 2).set_value_usd, null);
+});
+
 test("rarities: sync_state list, one row", async () => {
   const { call, queries } = makeEnv(
     `INSERT INTO sync_state (key, value) VALUES ('rarities_json', '["Promo","Ultra Rare"]');`);

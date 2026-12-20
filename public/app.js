@@ -738,7 +738,11 @@ function renderSetGallery() {
   $('catalogueMoreRow').innerHTML = '';
   state.catalogue.sentinelVisible = false;
   if (state.catalogue.observer) state.catalogue.observer.disconnect();
-  const sets = state.catalogue.sets;
+  // Sets with no priced singles (set_value_usd null — e.g. Kids WB
+  // Promos) are hidden from the gallery; their cards stay searchable
+  // and the set view still opens from search/suggestions. They return
+  // automatically if prices appear.
+  const sets = state.catalogue.sets.filter((s) => s.set_value_usd != null);
   if (!sets.length) {
     el.innerHTML = '<div class="empty"><h2>No sets yet</h2><p>The catalogue has not been loaded yet — check back after the first sync.</p></div>';
     $('catalogueCount').textContent = '';
