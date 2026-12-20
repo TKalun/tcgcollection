@@ -1762,3 +1762,9 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   (1.35fr 1fr .95fr .95fr .62fr for the five tabs), labels step
   down to 600, icon strokes to 1.7 (Info dot 2.8 -> 2.4). Desktop
   unchanged. Cache-bust ?v=2026-12-19af. Tests 186/186.
+
+### Mobile page-nav icon stroke halved (2026-12-19)
+- Thomas: try 50% less boldness. Interpreted as half the original
+  2-unit icon stroke: mobile website nav icons 1.7 -> 1.0, Info dot
+  2.4 -> 1.4; labels unchanged at 600, desktop unchanged.
+  Cache-bust ?v=2026-12-19ag.
