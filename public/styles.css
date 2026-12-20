@@ -220,7 +220,7 @@ html[data-theme="light"] .theme-toggle .icon-moon{display:block}
 .page-nav{position:fixed; z-index:19; left:50%; transform:translateX(-50%);
   bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   width:min(860px,calc(100% - 24px));
-  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px;
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px;
   margin:0; padding:6px;
   background:var(--panel); border:1px solid var(--line); border-radius:14px;
   box-shadow:0 16px 40px var(--shadow)}
@@ -245,7 +245,7 @@ html[data-theme="light"] .theme-toggle .icon-moon{display:block}
    Card selection itself is kept while you visit the Catalogue or
    Scan page, but its Move / Clear controls only expand on the
    Portfolios page. */
-body:not([data-page="lists"]):not([data-page="catalogue"]):not([data-page="scan"]) .lists-tab,
+body:not([data-page="lists"]):not([data-page="catalogue"]) .lists-tab,
 body:not([data-page="lists"]):not([data-page="catalogue"]) .selection-bar{display:none!important}
 .toolbar{display:flex; flex-wrap:wrap; gap:9px; align-items:center; margin-bottom:8px}
 #status{color:var(--muted); font-size:14px; margin:4px 0 16px; min-height:21px}

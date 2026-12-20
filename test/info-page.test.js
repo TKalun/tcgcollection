@@ -6,14 +6,14 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 const info = html.slice(html.indexOf('id="infoPage"'), html.indexOf('</main>'));
 
-test('Info describes current Raw, Scan, Explore and Market behaviour', () => {
+test('Info describes current Raw, app scanning, Explore and Market behaviour', () => {
   for (const text of [
     'Raw (Holofoil)',
     'Price-history graphs follow the default finish only',
-    'Tap anywhere on a match row to choose it',
-    'Also: Reverse Holofoil',
-    'keeps the sharpest of several frames',
-    'card number and set symbol/code separately',
+    'Scanning</strong> lives in the Kalun TCG Android app',
+    'website does not download scanner data',
+    'photos stay on your phone',
+    'printed card number and set symbol/code',
     'More cards load automatically as you reach the bottom',
     '← All sets returns to the first set',
     'singles priced $5+',
@@ -26,7 +26,7 @@ test('Info has no stale beta/sample or sealed-market wording', () => {
 });
 
 test('Info keeps required source and licence credits', () => {
-  for (const text of ['TCGCSV', 'CardCorpus', 'CC BY 4.0', 'opencollect', 'ONNX Runtime Web', 'Tesseract.js']) {
+  for (const text of ['TCGCSV', 'CardCorpus', 'CC BY 4.0', 'opencollect', 'ONNX Runtime', 'Tesseract']) {
     assert.ok(info.includes(text), text);
   }
 });

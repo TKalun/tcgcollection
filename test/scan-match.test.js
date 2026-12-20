@@ -173,70 +173,33 @@ test("scan-index endpoints are auth-gated and serve KV manifest/index", async ()
   assert.equal(unconfigured.status, 503);
 });
 
-test("UI: unconfirmed suggestions cannot Add-all; candidates render first", () => {
-  const app = readFileSync(new URL("public/app.js", root), "utf8");
-  // Add-all blocks on !e.card; a suggestion lives in e.candidates, never e.card.
-  assert.match(app, /const unidentified = state\.scan\.filter\(\(e\) => !e\.card\)/);
-  assert.match(app, /Scanner suggestions are never added automatically/);
-  assert.match(app, /scanResultsHtml\(entry, candidates, true\)/);
-  const html = readFileSync(new URL("public/index.html", root), "utf8");
-  assert.match(html, /scan-match\.js/);
-  assert.match(html, /id="scanIndexBar"/);
-});
 
-test("UI: scanner data auto-downloads, no download button", () => {
-  const app = readFileSync(new URL("public/app.js", root), "utf8");
-  assert.doesNotMatch(app, /scan-index-download|Download scanner data|Retry download/);
-  // Triggers: idle prefetch after sign-in + every Scan-page open (retry).
-  assert.match(app, /prefetchScanIndex\(\);/);
-  assert.match(app, /requestIdleCallback/);
-  assert.match(app, /if \(page === 'scan'\) \{ renderScanAlbum\(\); ensureScanIndex\(\); autoStartCamera\(\); \}/);
-  // Single-flight, quiet preparing/error states, no modal.
-  assert.match(app, /state\.scanIndexPromise/);
-  assert.match(app, /Preparing scanner…/);
-  assert.match(app, /retries automatically next time you open Scan/);
-  // Scan before ready: photo queued, matched when index lands.
-  assert.match(app, /entry\.waitingForIndex = true/);
-  assert.match(app, /e\.waitingForIndex \? 'Preparing…'/);
-  assert.match(app, /matching starts automatically/);
-});
-
-/* ensureIndex against stubbed fetch + IndexedDB (browser globals). */
-function stubBrowser({ manifest, cached, indexBuffer, failManifest = false }) {
-  const calls = [];
-  const store = new Map(cached ? [["current", cached]] : []);
-  globalThis.indexedDB = {
-    open() {
-      const req = {};
-      queueMicrotask(() => {
-        req.result = {
-          createObjectStore() {},
-          transaction: () => ({
-            objectStore: () => ({
-              get: (key) => { const r = {}; queueMicrotask(() => { r.result = store.get(key); r.onsuccess(); }); return r; },
-              put: (value, key) => { const r = {}; queueMicrotask(() => { store.set(key, value); r.onsuccess(); }); return r; },
-            }),
-          }),
-        };
-        if (req.onupgradeneeded) req.onupgradeneeded();
-        req.onsuccess();
-      });
-      return req;
-    },
-  };
+function tinyIndex() {
+  return SM.buildIndexBuffer([1001], [[SM.hashCard(synthCard(1), SM.CANON_W, SM.CANON_H)]]).buffer;
+}
+function stubBrowser({ manifest, cached, indexBuffer, failManifest }) {
+  const calls = [], store = new Map();
+  if (cached) store.set("current", cached);
   globalThis.fetch = async (url) => {
     calls.push(url);
-    if (url.endsWith("/manifest")) {
-      if (failManifest) return { ok: false, status: 503 };
-      return { ok: true, json: async () => manifest };
-    }
+    if (url.endsWith("/manifest")) return failManifest
+      ? { ok: false, status: 503 } : { ok: true, json: async () => manifest };
     return { ok: true, headers: { get: () => String(indexBuffer.byteLength) },
       body: null, arrayBuffer: async () => indexBuffer };
   };
+  globalThis.indexedDB = { open() {
+    const req = {};
+    queueMicrotask(() => {
+      req.result = { createObjectStore() {}, transaction: () => ({ objectStore: () => ({
+        get: (k) => { const r = {}; queueMicrotask(() => { r.result = store.get(k) || null; r.onsuccess(); }); return r; },
+        put: (v, k) => { const r = {}; queueMicrotask(() => { store.set(k, v); r.onsuccess(); }); return r; },
+      }) }) };
+      if (req.onupgradeneeded) req.onupgradeneeded();
+      req.onsuccess();
+    });
+    return req;
+  } };
   return { calls, store };
-}
-function tinyIndex() {
-  return SM.buildIndexBuffer([11], [[SM.hashCard(synthCard(1), 100, 140)]]).buffer;
 }
 
 test("ensureIndex: cached same version skips index download", async () => {
@@ -324,19 +287,3 @@ test("query preprocessing: glare clip, sharpen, clahe, rotate, sharpness", () =>
     < SM.sharpness(g, SM.CANON_W, SM.CANON_H));
 });
 
-test("UI: camera requests hi-res + continuous focus, tap-to-focus, torch, sharpness", () => {
-  const app = readFileSync(new URL("public/app.js", root), "utf8");
-  const html = readFileSync(new URL("public/index.html", root), "utf8");
-  assert.match(app, /\{ width: 3840, height: 2160 \}/); assert.match(app, /\{ width: 1920, height: 1080 \}/);
-  assert.match(app, /focusMode = 'continuous'/);
-  assert.match(app, /pointsOfInterest/);
-  assert.match(app, /tapToFocus/);
-  assert.match(app, /advanced: \[\{ torch: next \}\]/);
-  assert.match(app, /startSharpnessMeter/);
-  assert.match(app, /ImageCapture/);
-  assert.match(html, /id="scanSharpness"/);
-  assert.match(html, /id="scanTorch"/);
-  assert.match(html, /id="scanFocusRing"/);
-  // Phone camera app path unchanged.
-  assert.match(html, /capture="environment"/);
-});

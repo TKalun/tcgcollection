@@ -9,18 +9,8 @@ const app = fs.readFileSync(path.join(__dirname, "../public/app.js"), "utf8");
 const html = fs.readFileSync(path.join(__dirname, "../public/index.html"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "../public/styles.css"), "utf8");
 
-test("compact: scan match row, sheet header, download block", () => {
-  assert.doesNotMatch(app, /scan-confidence-line/); // confidence once, on best row
-  assert.match(app, /`Scan \$\{idx \+ 1\}`/);
-  assert.match(html, />Condition<\/span>/);
-  assert.doesNotMatch(html, /Your photo<\/figcaption>/);
-  assert.doesNotMatch(app, /Scanner ready —/);
-  assert.match(app, /panel\.hidden = ready/);
-  assert.doesNotMatch(app, /data-action="scan-search"/); // Enter submits
-  assert.match(html, /None right\? Search above or in/);
-  assert.match(css, /\.scan-match\{grid-template-columns:56px minmax\(0,1fr\) auto;/);
-  assert.match(app, /Fill the yellow corners\$\{res\} · tap to focus · wait for Sharp/);
-  assert.match(html, />Reset<\/button>/);
+test("compact: no web Scan UI", () => {
+  assert.doesNotMatch(html, /id="scanPage"|data-page-link="scan"/);
 });
 
 test("compact: tiles, explore, portfolios", () => {
@@ -44,7 +34,6 @@ test("compact: insight, market, detail, drawer, dialogs, import", () => {
   assert.doesNotMatch(html, /drawerNote/);
   assert.doesNotMatch(html, /Insight combines every portfolio/);
   assert.doesNotMatch(app, /padlock locks the portfolio so its delete/);
-  assert.match(app, /Duplicates stack\. Album clears after adding\./);
   // "nothing is written" only at the preview decision point
   assert.equal((app.match(/nothing has been written yet/g) || []).length, 1);
   assert.doesNotMatch(app, /Nothing is written until you check a preview/);
@@ -53,11 +42,8 @@ test("compact: insight, market, detail, drawer, dialogs, import", () => {
 });
 
 test("compact: settled decisions kept", () => {
-  assert.match(app, /Card number: checking/); // readout footer
   assert.match(html, /Prices updated/);
-  assert.match(app, /Also: \$\{esc\(label\)\}/); // finish hint wording
-  assert.match(app, /\$\{chosen \? '' : scanFinishHintHtml\(c\)\}/); // chosen: no hint
-  assert.match(html, /Also: Reverse Holofoil/); // Info matches
+  assert.match(html, /Android app/);
 });
 
 test("compact regression: Top holdings row grid not shifted by movers thumb rule", () => {

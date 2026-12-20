@@ -1703,3 +1703,16 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   known exceptions Okidogi 111/167 (551683) and Umbreon 059 Cosmos
   Holo (654638) return 403 despite imageCount 1 — onerror placeholder
   now covers them in the UI.
+
+### Web Scan removed — scanning solely in Android app (2026-12-19)
+- Thomas decision: remove Scan feature from website; scan solely app.
+- Removed Scan nav/page/camera/album/matches sheet/dialogs and all
+  scan UI code from public/app.js; index no longer loads
+  scan-match.js/scan-embed.js/scan-ocr.js, so website downloads no
+  scanner code/data. Nav is 5 items: Portfolios/Explore/Insight/
+  Market/Info (repeat(5,...)); #scan falls back to Portfolios.
+- Backend scan-index/scan-embed endpoints and scanner assets/modules
+  stay in repo for the app/future. Info: scanning in Android app,
+  photos on-device, opencollect/ONNX/Tesseract attribution kept.
+- Cache-bust ?v=2026-12-19ac. Tests 179/179 (obsolete web-Scan UI
+  tests replaced with absence assertions; module/backend tests kept).
