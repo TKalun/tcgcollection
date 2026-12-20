@@ -1749,3 +1749,16 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   pointercancel reverts with no write. Keyboard: focus handle +
   ArrowUp/ArrowDown. Info Portfolios line updated.
   Cache-bust ?v=2026-12-19ae. Tests 183/183.
+
+### Mobile page-nav grid + boldness (2026-12-19)
+- Thomas: mobile nav looked bold and still differed from the app.
+  Audit: desktop nav is 22px icons (2-unit stroke) with 15px/700
+  labels; mobile shrank icons to 18px and labels to
+  clamp(9.5px,2.7vw,11.5px) but kept 700 and the 2-unit stroke, so
+  both read relatively bolder. App 0.20 mirrors those mobile metrics
+  (18dp icons, 2-unit stroke, Blinker Bold clamp labels), selected
+  and unselected alike; only colour/gradient/shadow change.
+- Fix: mobile grid drops the leftover Scan column
+  (1.35fr 1fr .95fr .95fr .62fr for the five tabs), labels step
+  down to 600, icon strokes to 1.7 (Info dot 2.8 -> 2.4). Desktop
+  unchanged. Cache-bust ?v=2026-12-19af. Tests 186/186.

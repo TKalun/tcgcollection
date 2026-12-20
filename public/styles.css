@@ -1840,11 +1840,16 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   .search-shell{padding:5px; border-radius:11px}
   .wrap{padding:14px 12px calc(var(--page-nav-offset) + 24px)}
   /* Bottom page nav, weighted columns: the long Portfolios label
-     gets the room, Scan / Info need little. Six pages now, so the
-     type and icons shrink a touch to keep every label on one line. */
-  .page-nav{gap:2px; padding:4px; grid-template-columns:1.35fr 1fr .62fr .95fr .95fr .62fr}
-  .page-nav a{min-height:46px; padding:5px 1px; gap:2px; font-size:clamp(9.5px,2.7vw,11.5px); line-height:1.1; white-space:nowrap}
+     gets the room, Info needs little. Five pages now (Scan lives in
+     the app), so these are the old six-column weights minus Scan.
+     Type and icons shrink to keep every label on one line; weight
+     and icon stroke step down too, because the desktop 700 / 2-unit
+     stroke reads noticeably bolder at this smaller size. */
+  .page-nav{gap:2px; padding:4px; grid-template-columns:1.35fr 1fr .95fr .95fr .62fr}
+  .page-nav a{min-height:46px; padding:5px 1px; gap:2px; font-size:clamp(9.5px,2.7vw,11.5px); font-weight:600; line-height:1.1; white-space:nowrap}
   .page-nav-icon{width:18px; height:18px}
+  .page-nav-icon :is(path,rect,circle){stroke-width:1.7}
+  .page-nav-icon path[stroke-width="2.8"]{stroke-width:2.4}
   .lists-tab{width:28px; font-size:14px}
   /* The fixed tab is 28px wide at the left edge, wider than the
      12px page padding, so it used to sit over the left edge of
