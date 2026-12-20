@@ -108,8 +108,8 @@ const api = {
   "GET /api/portfolios/1/cards": () => [200, { portfolio: portfolios[0], cards, history: [{ day: "2026-12-15", value_usd: 97.6 }] }],
   "GET /api/portfolios/2/cards": () => [200, { portfolio: portfolios[1], cards: [], history: [] }],
   "GET /api/catalogue/sets": () => [200, { sets: [
-    { group_id: 604, name: "Base Set", published_on: "1999-01-09", logo_url: null, symbol_url: null, set_size: 102, owned_unique: 2, set_value_usd: 45.75 },
-    { group_id: 605, name: "Jungle", published_on: "1999-06-16", logo_url: null, symbol_url: null, set_size: 64, owned_unique: 0, set_value_usd: 0 },
+    { group_id: 604, name: "Base Set", published_on: "1999-01-09", logo_url: null, symbol_url: null, set_size: 102, owned_unique: 2, set_value_usd: 12345.67 },
+    { group_id: 605, name: "Jungle", published_on: "1999-06-16", logo_url: null, symbol_url: null, set_size: 64, owned_unique: 0, set_value_usd: 2345.67 },
   ] }],
   "GET /api/catalogue/search": (url) => {
     const q = url.searchParams.get("q") || "";

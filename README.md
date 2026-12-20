@@ -50,8 +50,11 @@ writes have been made.
   finish's quantities, other finishes untouched; unknown/unpriced finish →
   400), `POST /api/holdings/move` (optional `finish`: only that finish's
   copies move; omitted = all finishes)
-- `GET /api/catalogue/sets?portfolioId=` (gallery + Progress + Set Value;
-  each distinct owned card counted once), `GET /api/catalogue/rarities`,
+- `GET /api/catalogue/sets?portfolioId=` (gallery + Progress for the
+  current portfolio + Set Value = sum of every distinct catalogue
+  single in the set once at default-finish Raw, portfolio-independent;
+  ingest precomputes sync_state `set_values_json`, Worker falls back to
+  a once-per-price-day KV-cached aggregate), `GET /api/catalogue/rarities`,
   `GET /api/catalogue/search?q=&groupId=&number=&rarity=&min=&max=&portfolioId=&limit=&offset=`
   → `{cards:[{…,market_usd,qty,holdings,finishes,total_usd}], total}`
   (holdings/qty/total are for `portfolioId` only if owned, else 0; limit ≤ 100),
@@ -1547,3 +1550,17 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   image assets.
 - Info Explore line + generated-tile note updated. Cache-bust
   ?v=2026-12-19v. Tests 199/199. No D1 writes.
+
+### Explore Set Value = full set total (2026-12-19)
+- Thomas: gallery Set Value showed 0 / portfolio-based; it should be
+  the sum of all cards in the set. Set Value is now every distinct
+  catalogue single in the set, once each at default-finish Raw (NM),
+  independent of current portfolio/qty/condition; Progress stays
+  current-portfolio owned/set_size. Gallery tile and set head share
+  the API field, so both fixed together.
+- Efficiency: ingest precomputes per-set totals into sync_state
+  `set_values_json` ({date, values}) from the default-finish cents it
+  already builds for history (lib.setValuesFromCatalogue); the Worker
+  reads that one row. Fallback before it lands for a price day: one
+  aggregate scan, KV-cached per price day — never per gallery load.
+- Info Explore line updated. Cache-bust ?v=2026-12-19w.

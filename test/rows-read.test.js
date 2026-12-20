@@ -129,18 +129,43 @@ test("market: compute fallback runs once per price day (KV cached)", async () =>
     "second load same price day must be KV-only");
 });
 
-test("sets gallery: stored set_size + owned-only join", async () => {
+test("sets gallery: Progress is portfolio, Set Value is full catalogue set", async () => {
   const { call, queries } = makeEnv();
   const { data } = await call("/api/catalogue/sets?portfolioId=1");
   assert.equal(data.sets.length, 2); // empty set excluded, as before
   const promo = data.sets.find((s) => s.group_id === 1);
   assert.equal(promo.set_size, 2);
-  assert.equal(promo.owned_unique, 1);
-  assert.equal(promo.set_value_usd, 20); // distinct card once, no qty multiplier
+  assert.equal(promo.owned_unique, 1); // Progress: current portfolio only
+  // Set Value: every distinct single in the set once (20 + 5), not just
+  // the owned card, no qty multiplier (owned qty is 3).
+  assert.equal(promo.set_value_usd, 25);
   const skies = data.sets.find((s) => s.group_id === 2);
-  assert.equal(skies.set_value_usd, 30); // default finish, LP factor not applied
+  assert.equal(skies.owned_unique, 1);
+  assert.equal(skies.set_value_usd, 110); // 30 default finish + 80, LP factor not applied
   assert.ok(!queries.some((q) => /COUNT\(c\.product_id\)/.test(q)),
     "gallery must not count-join all cards");
+  // No portfolio selected: Progress 0, Set Value unchanged.
+  const anon = await call("/api/catalogue/sets");
+  assert.equal(anon.data.sets.find((s) => s.group_id === 1).owned_unique, 0);
+  assert.equal(anon.data.sets.find((s) => s.group_id === 1).set_value_usd, 25);
+  // Aggregate fallback runs once per price day, then KV cache serves it.
+  queries.length = 0;
+  await call("/api/catalogue/sets?portfolioId=1");
+  assert.ok(!queries.some((q) => q.includes("set-values aggregate")),
+    "repeat gallery load same price day must not re-aggregate the catalogue");
+});
+
+test("sets gallery: ingest-precomputed set_values_json wins, stale ignored", async () => {
+  const fresh = makeEnv(`INSERT INTO sync_state (key, value) VALUES
+    ('set_values_json', '{"date":"2026-12-17","values":{"1":999.5,"2":110}}');`);
+  const { data } = await fresh.call("/api/catalogue/sets?portfolioId=1");
+  assert.equal(data.sets.find((s) => s.group_id === 1).set_value_usd, 999.5);
+  assert.ok(!fresh.queries.some((q) => q.includes("set-values aggregate")),
+    "precomputed values must not trigger the aggregate scan");
+  const stale = makeEnv(`INSERT INTO sync_state (key, value) VALUES
+    ('set_values_json', '{"date":"2026-12-16","values":{"1":999.5}}');`);
+  const again = await stale.call("/api/catalogue/sets?portfolioId=1");
+  assert.equal(again.data.sets.find((s) => s.group_id === 1).set_value_usd, 25);
 });
 
 test("rarities: sync_state list, one row", async () => {
