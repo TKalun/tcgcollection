@@ -28,6 +28,7 @@ const state = {
   insightIds: new Set(), insightTouched: false, insightStat: 'value', insightData: null, insightLoading: false,
   marketData: null, marketLoading: false,
   detail: null, detailSeq: 0, qtySheet: null, import: null,
+  graphRange: {},       // per-graph range days, keyed portfolio/insight/market/detail-<id>
 };
 
 function esc(s) {
@@ -257,7 +258,7 @@ function filterRange(points, days) {
   return points.filter((p) => new Date(p.day + 'T00:00:00Z').getTime() >= cutoff);
 }
 function rangeButtons(key) {
-  const active = state.graphRange[key] || 30;
+  const active = state.graphRange?.[key] || 30;
   return `<div class="range-toggle" role="group" aria-label="Graph range">${RANGES.map(([label, days]) =>
     `<button type="button" data-action="graph-range" data-graph="${esc(key)}" data-days="${days}" aria-pressed="${days === active}">${label}</button>`).join('')}</div>`;
 }
@@ -290,7 +291,7 @@ function graphBlock(key, history, valueKey, collectingMsg) {
   if (points.length < 2) {
     return `<div class="collecting-state"><strong>Collecting data</strong>${esc(collectingMsg || 'History starts at go-live and builds one point per day — check back once a few days of prices have landed.')}</div>`;
   }
-  const days = state.graphRange[key] || 30;
+  const days = state.graphRange?.[key] || 30;
   const ranged = filterRange(points, days);
   const body = ranged.length < 2
     ? `<div class="collecting-state"><strong>Collecting data</strong>Not enough daily points in this range yet.</div>`
@@ -2239,7 +2240,7 @@ async function onActionClick(e) {
     }
     case 'graph-range': {
       const key = t.dataset.graph;
-      state.graphRange[key] = Number(t.dataset.days);
+      (state.graphRange ||= {})[key] = Number(t.dataset.days);
       if (key === 'portfolio') renderLists();
       else if (key === 'insight') renderInsight();
       else if (key === 'market') renderMarket();
