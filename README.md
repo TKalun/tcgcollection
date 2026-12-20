@@ -1716,3 +1716,26 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   photos on-device, opencollect/ONNX/Tesseract attribution kept.
 - Cache-bust ?v=2026-12-19ac. Tests 179/179 (obsolete web-Scan UI
   tests replaced with absence assertions; module/backend tests kept).
+
+### Production promotion + sign-in graph crash (2026-12-19)
+- Thomas approved production promotion. PR #1 go-live -> main merged
+  (9786a49), production deployment c7e8a8d7 on
+  kaluntcgcollection.pages.dev; old demo files removed, old D1/Worker
+  kept as rollback. Production Pages config: D1 DB -> kalun-tcg, KV
+  SCAN_INDEX, APP_ORIGIN production, Google secrets preserved.
+- Sign-in first failed invite check: ALLOWED_EMAILS still held the
+  wrangler.toml placeholder in production+preview and the allowlist
+  table was empty (staging had only appeared fine via a still-valid
+  session). Fixed by inserting Thomas into allowlist + setting
+  ALLOWED_EMAILS in both configs; config checks must verify values,
+  not just presence.
+- Then landing crashed: "Cannot read properties of undefined
+  (reading 'portfolio')". Cause: state.graphRange was never
+  initialised; graphBlock('portfolio', ...) read
+  state.graphRange['portfolio']. Latent until portfolio history
+  reached two points (Dec 18 + Dec 19 snapshots), so it surfaced on
+  first production sign-in. Fix: graphRange: {} in state, optional
+  chaining on reads, ||= on range-button write. Regression
+  test/graph-range.test.js loads the real frontend in a vm and
+  renders a two-point portfolio graph. Cache-bust ?v=2026-12-19ad.
+  Tests 182/182.
