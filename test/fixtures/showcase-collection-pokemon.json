@@ -1,0 +1,102 @@
+{
+ "_fixture": "Trimmed from the public @kalun Showcase SSR dehydrated payload (same object the web client gets from GET /data/showcase/@kalun), 2026-12-15. Profile/social/photo/price/link fields removed; products cut to first 5.",
+ "handle": "kalun",
+ "showcaseEnabled": true,
+ "collections": [
+  {
+   "id": "c9d9663f-7204-4e32-90e4-bf1662c5d244",
+   "name": "Magic secret lair",
+   "default": true
+  },
+  {
+   "id": "86057326-1d9e-464f-b978-b614ae01685a",
+   "name": "slab",
+   "default": false
+  },
+  {
+   "id": "ffcc7a2b-e88b-4460-ab1e-dc94c4486bdb",
+   "name": "Pokemon Singles 50+",
+   "default": false
+  }
+ ],
+ "total_cards": "11",
+ "total_sealed": "0",
+ "total_graded": "0",
+ "products": [
+  {
+   "product_id": "117266",
+   "catalog_category_name": "Pokemon",
+   "catalog_group": "XY Promos",
+   "catalog_group_id": "1451",
+   "product_name": "Jirachi  ",
+   "card_number": "XY112",
+   "rarity": "Promo",
+   "quantity": "1",
+   "grade_id": "52",
+   "is_card": true,
+   "card_condition": "NM",
+   "product_sub_type": "Holofoil",
+   "grade_company": null
+  },
+  {
+   "product_id": "85623",
+   "catalog_category_name": "Pokemon",
+   "catalog_group": "Supreme Victors",
+   "catalog_group_id": "1384",
+   "product_name": "Garchomp ",
+   "card_number": "5",
+   "rarity": "Holo Rare",
+   "quantity": "1",
+   "grade_id": "52",
+   "is_card": true,
+   "card_condition": "NM",
+   "product_sub_type": "Holofoil",
+   "grade_company": null
+  },
+  {
+   "product_id": "84760",
+   "catalog_category_name": "Pokemon",
+   "catalog_group": "EX Holon Phantoms",
+   "catalog_group_id": "1379",
+   "product_name": "Deoxys (Delta Species) ",
+   "card_number": "3",
+   "rarity": "Holo Rare",
+   "quantity": "1",
+   "grade_id": "52",
+   "is_card": true,
+   "card_condition": "NM",
+   "product_sub_type": "Holofoil",
+   "grade_company": null
+  },
+  {
+   "product_id": "83586",
+   "catalog_category_name": "Pokemon",
+   "catalog_group": "HeartGold SoulSilver",
+   "catalog_group_id": "1402",
+   "product_name": "Arcanine ",
+   "card_number": "1",
+   "rarity": "Holo Rare",
+   "quantity": "1",
+   "grade_id": "52",
+   "is_card": true,
+   "card_condition": "NM",
+   "product_sub_type": "Holofoil",
+   "grade_company": null
+  },
+  {
+   "product_id": "108613",
+   "catalog_category_name": "Pokemon",
+   "catalog_group": "XY Promos",
+   "catalog_group_id": "1451",
+   "product_name": "Arceus  ",
+   "card_number": "XY83",
+   "rarity": "Promo",
+   "quantity": "1",
+   "grade_id": "52",
+   "is_card": true,
+   "card_condition": "NM",
+   "product_sub_type": "Holofoil",
+   "grade_company": null
+  }
+ ]
+}

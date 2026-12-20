@@ -1,0 +1,24 @@
+# Kalun TCG — never commit data, backups, secrets, or build output.
+# Raw TCGCSV/TCGdex/CardCorpus cache (~45 MB/day), emitted SQL chunks,
+# ingest reports, scanner index + image cache (rebuild:
+# python3 scripts/build-scan-index.py, then upload index+manifest to
+# KV kalun-scan-index — see README "Scanner Phase 1").
+data/
+# D1 backup exports contain Thomas's collection data.
+backups/
+*.sql.bak
+# Embedded-frontend bundle build output (scripts/build-bundle.mjs).
+dist/
+node_modules/
+__pycache__/
+*.pyc
+# Secrets / local env — Google OAuth secrets and ALLOWED_EMAILS live in
+# Cloudflare Pages settings; CLOUDFLARE_API_TOKEN lives in GitHub Actions
+# secrets. Never in the repo, never in chat.
+.env
+.env.*
+.dev.vars
+.wrangler/
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
+.DS_Store

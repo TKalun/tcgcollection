@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Kalun TCG Collection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Blinker:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=2026-12-19ac">
+<script>try{var t=localStorage.getItem('kalun-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body data-page="lists">
+<div class="auth-gate" id="authGate">
+  <div class="auth-card">
+    <div class="auth-brand"><span class="wordmark-main">Kalun <span>TCG</span></span><span class="wordmark-sub">Collection</span></div>
+    <a class="auth-signin" href="/api/auth/google">Sign in with Google</a>
+    <p class="auth-invite">Invite-only — only allowlisted Google accounts can sign in.</p>
+    <p class="auth-status" id="authStatus" role="status"></p>
+  </div>
+</div>
+<div class="wrap app-root" id="appRoot" hidden>
+  <div class="top-row">
+    <div class="brand">
+      <svg class="top-motif" viewBox="0 -24 76 72" aria-hidden="true" focusable="false">
+        <defs>
+          <clipPath id="ear-left"><path d="M25.2 14 C20 10.5 15.5 5 12.5 -1.5 C9.5 -7 7.2 -14 8 -22 C12.5 -19 18 -14.5 21.5 -10 C25 -5 29 0.5 30.8 10 Q28 16 25.2 14 Z"/></clipPath>
+          <clipPath id="ear-right"><path d="M50.8 14 C56 10.5 60.5 5 63.5 -1.5 C66.5 -7 68.8 -14 68 -22 C63.5 -19 58 -14.5 54.5 -10 C51 -5 47 0.5 45.2 10 Q48 16 50.8 14 Z"/></clipPath>
+        </defs>
+        <!-- Pikachu ears rising from behind the centre card. What
+             makes them read as Pikachu ears is the length: long,
+             plump leaf shapes (both edges bulging out, widest
+             through the middle, tapering to a point only near the
+             tip), angled outward, with black covering roughly the
+             top two-fifths. Shorter, wider versions read as horns.
+             The ink outline keeps the black tips readable on the
+             near-black dark theme as well as on white. -->
+        <g style="fill:var(--accent);stroke:var(--ink)" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M25.2 14 C20 10.5 15.5 5 12.5 -1.5 C9.5 -7 7.2 -14 8 -22 C12.5 -19 18 -14.5 21.5 -10 C25 -5 29 0.5 30.8 10 Q28 16 25.2 14 Z"/>
+          <path d="M50.8 14 C56 10.5 60.5 5 63.5 -1.5 C66.5 -7 68.8 -14 68 -22 C63.5 -19 58 -14.5 54.5 -10 C51 -5 47 0.5 45.2 10 Q48 16 50.8 14 Z"/>
+        </g>
+        <g fill="#171400">
+          <path d="M6.9 -4.3 L22.9 -13.4 L6.2 -43.1 L-9.8 -34 Z" clip-path="url(#ear-left)"/>
+          <path d="M69.1 -4.3 L53.1 -13.4 L69.8 -43.1 L85.8 -34 Z" clip-path="url(#ear-right)"/>
+        </g>
+        <rect x="13" y="8" width="24" height="34" rx="6" transform="rotate(-14 25 42)" style="fill:var(--surface-2);stroke:var(--line-strong)" stroke-width="1.6"/>
+        <rect x="39" y="8" width="24" height="34" rx="6" transform="rotate(14 51 42)" style="fill:var(--surface-2);stroke:var(--line-strong)" stroke-width="1.6"/>
+        <rect x="26" y="5" width="24" height="34" rx="6" style="fill:var(--panel);stroke:var(--gold-text)" stroke-width="1.8"/>
+        <path d="M38 15l2.1 4.9L45 22l-4.9 2.1L38 29l-2.1-4.9L31 22l4.9-2.1Z" style="fill:var(--gold-text)"/>
+        <circle cx="38" cy="34.5" r="1.7" style="fill:var(--gold-text)"/>
+      </svg>
+      <span class="wordmark">
+        <span class="wordmark-main">Kalun <span>TCG</span></span>
+        <span class="wordmark-sub">Collection</span>
+      </span>
+    </div>
+    <div class="top-actions">
+    <button type="button" class="currency-btn" id="currencyToggle" data-current="USD" aria-label="Prices shown in USD. Switch to CAD (1 USD = 1.4307 CAD, Dec 10, 2026, Frankfurter / ECB)" title="Prices shown in USD. Switch to CAD (1 USD = 1.4307 CAD, Dec 10, 2026, Frankfurter / ECB)">
+      <svg class="flag flag-us" viewBox="0 0 36 24" aria-hidden="true" focusable="false"><defs><pattern id="usStars" width="3.75" height="3.23" patternUnits="userSpaceOnUse"><circle cx="1.9" cy="1.6" r="0.8" fill="#ffffff"/></pattern></defs><rect width="36" height="24" fill="#ffffff"/><g fill="#b22234"><rect y="0" width="36" height="1.85"/><rect y="3.69" width="36" height="1.85"/><rect y="7.38" width="36" height="1.85"/><rect y="11.08" width="36" height="1.85"/><rect y="14.77" width="36" height="1.85"/><rect y="18.46" width="36" height="1.85"/><rect y="22.15" width="36" height="1.85"/></g><rect width="15" height="12.92" fill="#3c3b6e"/><rect width="15" height="12.92" fill="url(#usStars)"/></svg>
+      <svg class="flag flag-ca" viewBox="0 0 36 24" aria-hidden="true" focusable="false"><rect width="36" height="24" fill="#ffffff"/><rect width="7" height="24" fill="#d80621"/><rect x="29" width="7" height="24" fill="#d80621"/><path d="M18 3.6 19.6 7.4 22.1 5.8 21.4 9 24.7 7.9 23.1 11 25.7 11.5 22.1 13.6 23.1 16.2 19.8 15.1 19.8 20 16.2 20 16.2 15.1 12.9 16.2 13.9 13.6 10.3 11.5 12.9 11 11.3 7.9 14.6 9 13.9 5.8 16.4 7.4Z" fill="#d80621"/></svg>
+      <span id="currencyCode">USD</span>
+    </button>
+    <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to light theme" title="Switch to light theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.6 14.2A8.8 8.8 0 1 1 9.8 3.4a7.2 7.2 0 1 0 10.8 10.8Z"/></svg>
+    </button>
+    <button type="button" class="logout-btn" id="logoutBtn" title="Sign out">Sign out</button>
+    </div>
+  </div>
+
+  <!-- Pinned to the bottom of the viewport on every page (see
+       .page-nav); it stays here in the DOM so it is met first by
+       keyboard and screen readers. -->
+  <nav class="page-nav" aria-label="Collection pages">
+    <a href="#lists" data-page-link="lists" aria-current="page">
+      <svg class="page-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 5.5V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-1.5"/><rect x="3.5" y="6" width="13" height="15" rx="2"/><circle cx="10" cy="13.5" r="2.2"/></svg>
+      <span>Portfolios</span>
+    </a>
+    <a href="#catalogue" data-page-link="catalogue">
+      <svg class="page-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg>
+      <span>Explore</span>
+    </a>
+    <a href="#statistics" data-page-link="statistics">
+      <svg class="page-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16"/><path d="M8 16v-5M12.5 16V8M17 16V5.5"/></svg>
+      <span>Insight</span>
+    </a>
+    <a href="#market" data-page-link="market">
+      <svg class="page-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12h4l2.5-6.5 4 13L16 12h5"/></svg>
+      <span>Market</span>
+    </a>
+    <a href="#info" data-page-link="info">
+      <svg class="page-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8h.01" stroke-width="2.8"/></svg>
+      <span>Info</span>
+    </a>
+  </nav>
+
+  <main>
+  <div class="page" id="listsPage">
+  <section class="portfolio-graph" id="portfolioGraph" aria-labelledby="portfolioGraphHeading"></section>
+
+      <section class="search-shell" id="listsSearchShell" aria-labelledby="filterHeading">
+        <h2 id="filterHeading" class="sr-only">Search &amp; filter</h2>
+        <div class="search-bar-row">
+          <label class="search-field"><span class="sr-only">Search (name / set / number)</span>
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            <input id="q" type="search" placeholder="Search — e.g. Dragonite promo">
+          </label>
+          <button type="button" class="gear-btn" id="listsFilterToggle" aria-expanded="false" aria-controls="listsFilterExtension" aria-label="Show more filters" title="More filters">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="filter-badge" id="listsFilterBadge" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="filter-extension" id="listsFilterExtension" hidden>
+          <div class="filters">
+            <label>Set
+              <span class="set-field"><select id="setFilter"><option value="">All sets</option></select><span class="set-symbol set-symbol-slot" id="setFilterSymbol" aria-hidden="true"></span></span>
+            </label>
+            <label>Rarity
+              <select id="rarityFilter"><option value="">All rarities</option></select>
+            </label>
+            <div class="row2">
+              <label><span id="minRawLabel">Min raw (USD)</span>
+                <input id="minRaw" type="number" min="0" step="0.01" placeholder="0">
+              </label>
+              <label><span id="maxRawLabel">Max raw (USD)</span>
+                <input id="maxRaw" type="number" min="0" step="0.01" placeholder="No max">
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <span hidden id="listsSelectionSlot"></span>
+      <div class="selection-bar" id="selectionBar" role="region" aria-label="Current portfolio and selected cards">
+        <span id="stickyCurrentList" class="sticky-current-list"></span>
+        <div class="selection-expanded">
+          <span id="stickySelCount" class="sticky-summary" aria-live="polite"></span>
+          <select id="stickyBulkTarget" aria-label="Move selected cards to portfolio"><option value="">Move selected to…</option></select>
+          <button id="stickyMoveBtn" class="primary" type="button">Move</button>
+          <button id="stickyClearBtn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <section class="panel bulk" aria-label="Select all and portfolio totals">
+        <label><input type="checkbox" id="selectAll"> Select all</label>
+        <p class="list-totals" id="listTotals" aria-live="polite"></p>
+      </section>
+
+      <div class="head-row" role="group" aria-label="Sort cards. Activate a heading again to reverse the order.">
+        <button type="button" class="sort-head" data-sort-key="name">Card <span class="sort-arrow" aria-hidden="true">↕</span></button>
+        <button type="button" class="sort-head" data-sort-key="qty">Qty <span class="sort-arrow" aria-hidden="true">↕</span></button>
+        <button type="button" class="sort-head" data-sort-key="value">Total <span class="sort-arrow" aria-hidden="true">↕</span></button>
+        <button type="button" class="sort-head" data-sort-key="raw">Raw <span class="sort-arrow" aria-hidden="true">↕</span></button>
+      </div>
+      <div class="cards" id="cards"></div>
+      <div class="more-row" id="moreRow"></div>
+
+  <div class="bottom-actions">
+    <div class="toolbar">
+      <button id="exportBtn" type="button">Export CSV</button>
+      <span class="prices-updated" id="pricesUpdated">Prices updated —</span>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+  </div>
+
+  <div class="page" id="cataloguePage" hidden>
+    <section class="search-shell" id="catalogueSearchShell" aria-labelledby="catalogueFilterHeading">
+        <h2 id="catalogueFilterHeading" class="sr-only">Search &amp; filter</h2>
+        <div class="search-bar-row">
+          <label class="search-field"><span class="sr-only">Search (name / set / number)</span>
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+            <input id="catalogueName" type="search" placeholder="Search — e.g. Dragonite promo" autocomplete="off">
+          </label>
+          <button type="button" class="gear-btn" id="catalogueFilterToggle" aria-expanded="false" aria-controls="catalogueFilterExtension" aria-label="Show more filters" title="More filters">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span class="filter-badge" id="catalogueFilterBadge" hidden aria-hidden="true"></span>
+          </button>
+        </div>
+        <div class="filter-extension" id="catalogueFilterExtension" hidden>
+          <div class="filters">
+            <label>Set
+              <span class="set-field">
+                <input id="catalogueSet" type="search" placeholder="All sets" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="catalogueSetSuggestions" aria-autocomplete="list">
+                <span class="set-symbol set-symbol-slot" id="catalogueSetSymbol" aria-hidden="true"></span>
+                <span class="set-suggestions" id="catalogueSetSuggestions" role="listbox" aria-label="Set suggestions" hidden></span>
+              </span>
+            </label>
+            <label>Rarity
+              <select id="catalogueRarity"><option value="">All rarities</option></select>
+            </label>
+            <div class="row2">
+              <label><span id="catalogueMinRawLabel">Min raw (USD)</span>
+                <input id="catalogueMinRaw" type="number" min="0" step="0.01" placeholder="0">
+              </label>
+              <label><span id="catalogueMaxRawLabel">Max raw (USD)</span>
+                <input id="catalogueMaxRaw" type="number" min="0" step="0.01" placeholder="No max">
+              </label>
+            </div>
+          </div>
+        </div>
+    </section>
+      <span hidden id="catalogueSelectionSlot"></span>
+      <div class="catalogue-set-back-bar" id="catalogueSetBackBar" hidden>
+        <button type="button" class="catalogue-set-back" id="catalogueSetBack">← All sets</button>
+      </div>
+      <div class="catalogue-set-head" id="catalogueSetHead" hidden></div>
+      <div class="catalogue-results" id="catalogueResults"></div>
+      <p class="catalogue-count" id="catalogueCount"></p>
+      <div class="more-row" id="catalogueMoreRow" aria-live="polite"></div>
+      <p class="catalogue-status" id="catalogueStatus" role="status"></p>
+  </div>
+
+  <div class="page" id="statisticsPage" hidden>
+    <div id="statisticsContent"></div>
+  </div>
+
+  <div class="page" id="marketPage" hidden>
+    <div id="marketContent"></div>
+  </div>
+
+  <div class="page" id="infoPage" hidden>
+
+
+    <section class="panel info-notes" aria-labelledby="howItWorksHeading">
+      <h2 id="howItWorksHeading">How it works</h2>
+      <ul>
+        <li><strong>Portfolios</strong> are card trackers: group the cards you own or want to follow, set quantities, and see each portfolio's total value. Every portfolio can be renamed or deleted from the Portfolios drawer; the padlock at the top right of its rename popup locks it, hiding its delete button until you unlock it, and deleting asks whether its cards move to another portfolio or are removed.</li>
+        <li><strong>Import</strong> brings portfolios in from Collectr — paste a public Showcase link (no PRO needed) and choose which public portfolios to import, or upload a Collectr PRO CSV — from the Import button in the Portfolios drawer. Nothing is added until you confirm the preview, and an import can be undone. Pokémon raw singles import; other games and graded/sealed rows are reported as skipped or unsupported.</li>
+        <li><strong>Explore</strong> is the catalogue: browse the set gallery (newest first, each tile showing the set logo and symbol where available) or search across sets — search words can be in any order, such as “dragonite promo” or “promo dragonite”. More cards load automatically as you reach the bottom, and ← All sets returns to the first set. Progress reflects the current portfolio; Set Value is the sum of every distinct card in the set, each counted once at its Raw price, whether you own it or not. Sets with no priced cards are hidden from the gallery, but their cards still appear in search.</li>
+        <li><strong>Scanning</strong> lives in the Kalun TCG Android app, not on this website. The app matches card photos on-device — image first, then printed card number and set symbol/code to separate look-alike reprints — and matches are suggestions to check against the card in hand before adding.</li>
+        <li><strong>Insight</strong> summarises the portfolios you select: Value, Market Movers, Portfolio comparison, Top holdings and Sets.</li>
+        <li><strong>Market</strong> looks beyond your portfolios at singles priced $5+: a Market Index, breadth (how many are up, flat or down), movers, and hottest/coldest sets. History builds one day at a time, so longer ranges fill in as daily prices accumulate.</li>
+      </ul>
+      <p>Prices update automatically once a day — there is no update button to press. The “Prices updated” line at the bottom of the Portfolios page shows when the last update landed.</p>
+    </section>
+
+    <section class="panel info-notes" aria-labelledby="pricesSourcesHeading">
+      <h2 id="pricesSourcesHeading">Prices and data sources</h2>
+      <p>Raw prices come from <a href="https://tcgcsv.com/faq" target="_blank" rel="noopener">TCGCSV (tcgcsv.com)</a>, an independent free project that republishes TCGplayer market prices once a day, so prices here can lag the market by up to about a day. This site is not affiliated with TCGCSV or TCGplayer.</p>
+      <p><strong>Raw</strong> is the Near Mint price for a card’s default finish. On card detail, a multi-finish card names that finish — for example <strong>Raw (Holofoil)</strong> — and shows the other finishes beside it. Price-history graphs follow the default finish only. Condition values are estimates — a percentage of the relevant finish’s Near Mint price: <strong>NM 100% · LP 85% · MP 75% · HP 60% · DMG 40%</strong>. Tap the qty on any card to split copies by condition and finish; totals value each copy at its finish’s price with the condition estimate applied, while Raw and First green stay Near Mint default finish. The + button always adds a Near Mint default-finish copy, and − removes the worst condition first within the default finish.</p>
+      <p>Prices are estimates for Near Mint raw (ungraded) cards. What a card actually sells for varies with condition, finish, language and where you sell it, and some cards have no current price — those show <span class="na-text">N/A</span> rather than a guessed figure. Nothing here is financial advice or a guarantee of sale value.</p>
+      <p>Graded PSA/TAG prices are a dated snapshot (Dec 8–9, 2026), not live quotes, and coverage varies by card; <span class="na-text">N/A</span> there means no recent sale was found. A “First green” badge marks the lowest grade where graded price − Raw − grading fee clears <span id="footerThreshold">$25 <span class="cur-code">USD</span></span>, shipping excluded.</p>
+      <p>Prices are in USD. The CAD view converts them at <span id="fxRateText">1 USD = 1.4307 CAD (Dec 10, 2026, Frankfurter / ECB)</span>, the rate behind the USD/CAD button at the top of every page; the First green threshold is always worked out in USD first.</p>
+    </section>
+
+    <section class="panel info-notes" aria-labelledby="imagesTrademarksHeading">
+      <h2 id="imagesTrademarksHeading">Images and trademarks</h2>
+      <p>Card images come via TCGdex, with TCGplayer product images filling gaps TCGdex doesn't cover; set logos and symbols come via TCGdex, with <a href="https://www.cardcorpus.com/" target="_blank" rel="noopener">CardCorpus</a> filling gaps TCGdex doesn't cover (CardCorpus dataset used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). Sets with no logo artwork use custom logos generated for this site in its black-and-yellow style — era logo or styled set name, a theme label, and a fan of that set’s own cards; they are not official set artwork. The Energies sets (SVE and MEE) use custom logos generated for this site from the era logo and that set’s energy cards. A generated name tile remains only as a fallback if a logo image fails to load. Images are shown only to help you identify cards and sets. The image shown is the standard printing for that set and number, so a reverse-holo or other finish difference may not show.</p>
+      <p>Pokémon and all card and set names and artwork are trademarks and copyright of Nintendo, Creatures Inc., GAME FREAK inc. and/or The Pokémon Company. PSA, TAG, TCGplayer and Collectr names belong to their respective owners. Kalun TCG Collection is an unofficial, fan-made tracker and is not affiliated with or endorsed by any of them.</p>
+    </section>
+
+    <section class="panel info-notes" aria-labelledby="yourDataHeading">
+      <h2 id="yourDataHeading">Your data and photos</h2>
+      <p>Your portfolios are stored server-side, tied to your Google sign-in, so they follow you across browsers and devices. Access is invite-only: only allowlisted Google accounts can sign in, and everyone else sees only the sign-in page.</p>
+      <p>Card scanning is in the Android app: photos stay on your phone and are not uploaded anywhere, and this website does not download scanner data. The app uses open card-recognition models from <a href="https://opencollect.app/docs/models" target="_blank" rel="noopener">opencollect</a> (corner detector and card embedder, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache License 2.0</a>) with an embedding index built for this catalogue, run with ONNX Runtime (MIT License). Card-number reading uses Tesseract (Apache License 2.0); set-symbol matching compares the printed symbol with candidate sets’ symbols.</p>
+      <p>You can export a filtered portfolio view as CSV from the bottom of the Portfolios page. To delete your account and its portfolios, contact the site owner; deleting a portfolio here removes it (and, if you choose, its cards) straight away.</p>
+    </section>
+  </div>
+  </main>
+
+</div>
+
+<span hidden id="selectionBarHome"></span>
+
+<button type="button" class="back-to-top" id="backToTop" aria-label="Back to top"><span class="back-to-top-arrow" aria-hidden="true">↑</span>Top</button>
+
+<button type="button" class="lists-tab" id="listsTab" aria-expanded="false" aria-controls="listsDrawer" aria-label="Open portfolios">Portfolios&nbsp;›</button>
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="lists-drawer" id="listsDrawer" aria-labelledby="drawerListsHeading" aria-hidden="true">
+  <div class="drawer-head">
+    <h2 id="drawerListsHeading">Portfolios</h2>
+    <div class="drawer-head-actions">
+      <button type="button" class="edit-order-btn" id="drawerEditOrderBtn" aria-pressed="false" aria-controls="drawerListMenu">Edit order</button>
+      <button type="button" class="close-drawer" id="closeDrawer" aria-label="Close portfolios">×</button>
+    </div>
+  </div>
+  <ul class="lists" id="drawerListMenu"></ul>
+  <div class="add-list">
+    <input id="drawerNewListName" type="text" placeholder="New portfolio name" aria-label="New portfolio name">
+    <button id="drawerAddListBtn" type="button">Add</button>
+  </div>
+  <button type="button" class="primary drawer-import-btn" id="drawerImportBtn" aria-haspopup="dialog">Import from Collectr</button>
+  <p class="drawer-status" id="drawerStatus" role="status"></p>
+</aside>
+
+<div class="confirm-backdrop" id="deleteListConfirm" hidden>
+  <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="deleteListTitle" aria-describedby="deleteListText">
+    <h2 id="deleteListTitle">Delete this portfolio?</h2>
+    <p id="deleteListText"></p>
+    <fieldset class="delete-choice" id="deleteListChoice" hidden>
+      <legend>What happens to its cards?</legend>
+      <label><input type="radio" name="deleteDest" value="move" id="deleteDestMove" checked>
+        <span class="delete-choice-main"><span><strong>Move its cards</strong> to another portfolio</span>
+        <select id="deleteDestList" aria-label="Portfolio to move the cards to"></select></span></label>
+      <label><input type="radio" name="deleteDest" value="remove" id="deleteDestRemove">
+        <span class="delete-choice-main"><span><strong>Remove its cards</strong> from the collection</span></span></label>
+    </fieldset>
+    <p class="delete-choice-note" id="deleteListNote" hidden></p>
+    <div class="confirm-actions">
+      <button id="deleteListNo" type="button">Cancel</button>
+      <button id="deleteListYes" class="danger-btn" type="button">Delete portfolio</button>
+    </div>
+  </section>
+</div>
+
+<div class="confirm-backdrop" id="renameListConfirm" hidden>
+  <section class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="renameListTitle" aria-describedby="renameListText">
+    <div class="rename-dialog-head">
+      <h2 id="renameListTitle">Rename portfolio</h2>
+      <button id="renameListLock" class="rename-lock" type="button" aria-pressed="false" aria-label="Lock portfolio" title="Lock portfolio (hides delete)"></button>
+    </div>
+    <p id="renameListText"></p>
+    <label>New name
+      <input id="renameListName" type="text" aria-label="New name for this portfolio">
+    </label>
+    <p class="rename-error" id="renameListError" role="alert"></p>
+    <div class="confirm-actions">
+      <button id="renameListNo" type="button">Cancel</button>
+      <button id="renameListYes" class="primary" type="button">Rename portfolio</button>
+    </div>
+  </section>
+</div>
+
+<div class="confirm-backdrop condition-backdrop" id="qtyEditConfirm" hidden>
+  <section class="confirm-dialog condition-dialog" role="dialog" aria-modal="true" aria-labelledby="qtyEditTitle" aria-describedby="qtyEditText">
+    <div class="grab-handle" aria-hidden="true"></div>
+    <h2 id="qtyEditTitle">Qty by condition</h2>
+    <p id="qtyEditText"></p>
+    <div class="finish-selector" id="finishSelector" hidden></div>
+    <div class="condition-rows" id="conditionRows"></div>
+    <div class="condition-sheet-total">
+      <span class="condition-sheet-value">Total<b id="conditionSheetTotal"></b></span>
+    </div>
+    <p class="condition-sheet-note" id="conditionSheetNote" role="status" aria-live="polite"></p>
+    <div class="confirm-actions">
+      <button id="qtyEditDone" class="primary" type="button">Done</button>
+    </div>
+  </section>
+</div>
+
+<div class="confirm-backdrop" id="scopePicker" hidden>
+  <section class="confirm-dialog scope-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="scopePickerTitle">
+    <h2 id="scopePickerTitle">Choose portfolios</h2>
+    <input id="scopePickerSearch" class="scope-picker-search" type="search" placeholder="Search portfolios" aria-label="Search portfolios" autocomplete="off">
+    <div class="scope-picker-tools">
+      <span class="scope-picker-count" id="scopePickerCount" role="status"></span>
+      <button type="button" id="scopePickerAll">Select all</button>
+      <button type="button" id="scopePickerClear">Clear</button>
+    </div>
+    <div class="scope-picker-list" id="scopePickerList" role="group" aria-label="Portfolios included in Insight"></div>
+    <div class="scope-picker-actions">
+      <button type="button" class="primary" id="scopePickerDone">Done</button>
+    </div>
+  </section>
+</div>
+
+<div class="confirm-backdrop import-backdrop" id="importConfirm" hidden>
+  <section class="confirm-dialog import-dialog" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <h2 id="importTitle">Import from Collectr</h2>
+    <div id="importBody"></div>
+    <div class="import-actions">
+      <button id="importBack" type="button" hidden>Back</button>
+      <button id="importCancel" type="button">Cancel</button>
+      <button id="importPrimary" class="primary" type="button" hidden>Continue</button>
+    </div>
+  </section>
+</div>
+
+<div class="detail-backdrop" id="detailBackdrop"></div>
+<section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden></section>
+
+
+<script src="showcase-slice.js?v=2026-12-19ac"></script>
+<script src="app.js?v=2026-12-19ac"></script>
+</body>
+</html>
