@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: "Sync date YYYY-MM-DD (default: today UTC)"
+        description: "Sync date YYYY-MM-DD (default: today America/Vancouver)"
         required: false
         type: string
       dry_run:
@@ -62,8 +62,8 @@ jobs:
         id: dates
         run: |
           DATE="${{ inputs.date }}"
-          [ -z "$DATE" ] && DATE="$(date -u +%F)"
-          PREV="$(date -u -d "$DATE -1 day" +%F)"
+          [ -z "$DATE" ] && DATE="$(TZ=America/Vancouver date +%F)"
+          PREV="$(TZ=America/Vancouver date -d "$DATE -1 day" +%F)"
           echo "date=$DATE" >> "$GITHUB_OUTPUT"
           echo "prev=$PREV" >> "$GITHUB_OUTPUT"
           echo "Syncing $DATE (changed-only vs $PREV)"
