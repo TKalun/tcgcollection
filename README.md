@@ -1858,3 +1858,9 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   sign-out and all content keep exact positions; desktop and
   non-drawer pages unchanged. Cache-bust ?v=2026-12-21ah.
   Tests 187/187.
+
+### Favicon logo (2026-12-21)
+- Thomas uploaded logo (71x56 PNG, black background) now browser tab
+  favicon: public/favicon.svg (square-padded logo embedded, since
+  snapshot push is UTF-8 only), linked with cache-bust
+  ?v=2026-12-21ai; asset cache-bust bumped ah -> ai.
