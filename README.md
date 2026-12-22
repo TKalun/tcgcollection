@@ -1768,3 +1768,93 @@ until reset** — catalogue load + retries exhausted the 100k/day budget.
   2-unit icon stroke: mobile website nav icons 1.7 -> 1.0, Info dot
   2.4 -> 1.4; labels unchanged at 600, desktop unchanged.
   Cache-bust ?v=2026-12-19ag.
+
+### Daily sync 2026-12-20/21: first GitHub Actions run landed late, misdated (interim job check, 2026-12-20 evening BC)
+- Pre-checks: 18:15 BC migration-005 job found prices_updated_on
+  still 2026-12-19 (Actions 23:30 UTC run had not landed; workflow
+  page showed 0 runs earlier that evening), so evening 1 deferred.
+  Interim job check later that evening (approval wait; ~21:55 BC)
+  found prices_updated_on/history_latest_on/catalogue_ingested_on
+  = 2026-12-21 — the Actions run started after midnight UTC and
+  the workflow computes DATE as `date -u +%F`, so it synced the
+  Dec 20 TCGCSV file under the Dec 21 label. PREV=2026-12-20 cache
+  did not exist, so prevCacheMissing: full price emit
+  (write-guarded) and market_daily skipped (Worker KV compute
+  covers; market_daily still ends day 20806 = Dec 19).
+- Verified in D1 `kalun-tcg`: price_history day 20806 (Dec 19)
+  30,965 rows, day 20807 (Dec 20) ABSENT, day 20808 (Dec 21)
+  30,953 rows. Dec 20 is a permanent history gap unless the
+  Dec 21 rows are relabelled to Dec 20 before the Dec 21 23:30 UTC
+  run overwrites day 20808 with Dec 21 prices (not done here:
+  interim scope is no backfill/relabel surgery; knock-ons would
+  include sync_state and the Actions cache key saved as
+  tcgcsv-cache-2026-12-21 vs tomorrow's PREV=2026-12-20 restore).
+- No interim sync run tonight: prices already advanced past
+  today BC; re-syncing as Dec 20 would regress sync_state and
+  duplicate the same TCGCSV file. Actions is confirmed live on
+  main and advancing prices on its own, so interim cron job
+  `kalun-tcg-interim-daily-sync` retired itself per its
+  instructions. Fix still needed (needs Thomas: Jarvis's GitHub
+  App lacks workflows permission): compute DATE/PREV in
+  America/Vancouver in daily-sync.yml so a run delayed past
+  midnight UTC still labels the BC/TCGCSV day correctly.
+
+### Relabel Dec 21 -> Dec 20 (2026-12-20 late BC, Thomas chose relabel)
+- Bookmark 0000008e-...2d195; UTC Dec 21 usage 54,974 before.
+  price_history 20808->20807 (30,953), portfolio snapshots
+  2026-12-21->2026-12-20 (4), sync_state dates + set_values_json
+  date -> 2026-12-20. Total 30,965 rows written; UTC Dec 21 usage
+  ~85,939/100k. Verified Dec 20 present / Dec 21 absent;
+  market_daily still ends Dec 19.
+- Knock-on: Dec 21 23:30 UTC Actions sync has ~14k headroom, likely
+  cap-fails partway. Interim backup cron re-created daily 19:25 BC
+  (date + full-history-count check, completes partial applies).
+  Migration 005 shifted to Dec 22/23/24. Workflow DATE must move to
+  America/Vancouver (Thomas paste; file in goal files/).
+
+### Daily sync 2026-12-21 (interim backup job, 2026-12-21 evening BC)
+- Pre-check: prices_updated_on/history_latest_on = 2026-12-20, no
+  price_history day 20808 — the Dec 21 23:30 UTC Actions run wrote
+  nothing observable (expected: only ~14k UTC-day headroom after the
+  relabel). market_daily still ended Dec 19 (20806).
+- Ingest `--date=2026-12-21 --changed-only --prev-date=2026-12-20`
+  (TCGCSV fetched once, concurrency 2; TCGdex/CardCorpus cache seeded
+  from Dec 19; known-ids from D1). Prev TCGCSV cache missing locally,
+  so ingest emitted all 45,814 price rows write-guarded and skipped
+  market_daily; changed rows were then diffed against D1's Dec 20
+  prices locally: 24,462 changed + 30,950 history rows (day 20808) +
+  sync_state incl. set_values_json (214 sets, $609,038.08) ->
+  `data/sync-2026-12-21.sql`. No held brand-new products (0); TCGCSV
+  catalogue 33,134 vs D1 33,135 (one product gone upstream).
+- Local validation (seeded replica: known cards + D1 prices):
+  55,417 changes, history 20808 = 30,950, no orphans, rerun = 5
+  (sync_state guards). Applied to D1 `kalun-tcg` in 6 gzip chunks
+  via connector execute (25-statement /query batches): 55,417
+  changes exactly, ~55.4k rows_written of the fresh UTC Dec 22 cap.
+  Verified prices/history/catalogue = 2026-12-21, day 20808 = 30,950,
+  cards 33,135, prices 45,934.
+- Market chain repair: backfilled market_daily Dec 20 (20807,
+  matched 28,378, stepRatio 0.999508) and Dec 21 (20808, matched
+  28,376, stepRatio 1.001874) from price_history matched singles,
+  aggregates as lib marketAggregates (SQL aggregates + JS rounding;
+  `data/market-backfill-2026-12-21.sql`, 2 rows). Verified
+  market_daily contiguous 20803-20808 (Dec 16-21).
+- Interim job NOT retired: Actions has not yet landed a full day
+  cleanly (Dec 21 wrote nothing). Note the budget interaction: this
+  backup's ~55.4k writes land in UTC Dec 22, so the Dec 22 23:30 UTC
+  Actions run shares that UTC day's 100k cap (~44k headroom) and may
+  cap-fail partway if it starts on time; if GitHub delays it past
+  midnight UTC it should land full with the correct BC date (DATE
+  fix live), the backup then skips and retires. Migration 005
+  evening 1 (Dec 22 18:15 BC) guard will defer if Dec 22 prices have
+  not fully landed by then.
+
+### Mobile brand left edge (2026-12-21)
+- Thomas: site logo slightly covered/inset by portfolio drawer on
+  mobile/app; move it all the way left without moving other things.
+  On <=640px drawer pages (lists/catalogue) content keeps 36px
+  drawer inset, but .brand alone transforms translateX(-24px) back
+  to the usual 12px left edge. Transform only: currency/theme/
+  sign-out and all content keep exact positions; desktop and
+  non-drawer pages unchanged. Cache-bust ?v=2026-12-21ah.
+  Tests 187/187.
