@@ -1860,6 +1860,13 @@ footer{color:var(--faint); font-size:13px; margin-top:22px; max-width:90ch}
   body[data-page="lists"] .wrap,
   body[data-page="catalogue"] .wrap,
   body[data-page="scan"] .wrap{padding-left:calc(36px + env(safe-area-inset-left,0px))}
+  /* The brand row sits above the tab's vertical span, so it does
+     not need the drawer inset: shift only the logo lockup back to
+     the usual 12px left edge (Thomas, 2026-12-21). A transform,
+     so the currency/theme/sign-out controls and all page content
+     keep their exact positions. */
+  body[data-page="lists"] .brand,
+  body[data-page="catalogue"] .brand{transform:translateX(-24px)}
   /* Full width under the Close pill, so the selected portfolio and the
      right-aligned qty stepper sit on one row instead of squeezing
      into the space left of Close. */

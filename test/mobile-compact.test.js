@@ -72,3 +72,10 @@ test("mobile page nav: five weighted columns, lighter icons and labels", () => {
   assert.match(css, /\.page-nav a\{[^}]*font-size:15px; font-weight:700;/);
   assert.match(css, /\.page-nav-icon\{width:22px; height:22px;/);
 });
+
+test("mobile brand: logo shifted to left edge on drawer pages only", () => {
+  const mobile = css.slice(css.indexOf("@media (max-width:640px)"));
+  assert.match(mobile, /body\[data-page="lists"\] \.brand,\s*\n\s*body\[data-page="catalogue"\] \.brand\{transform:translateX\(-24px\)\}/);
+  // Drawer inset for page content unchanged.
+  assert.match(mobile, /padding-left:calc\(36px \+ env\(safe-area-inset-left,0px\)\)/);
+});
