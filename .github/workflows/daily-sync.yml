@@ -5,11 +5,13 @@
 # price rows needs far more. The cron Worker (wrangler.cron.toml) only
 # snapshots portfolio values and flags a stale sync.
 #
-# Schedule: 23:30 UTC daily — after TCGCSV's ~20:00 UTC update, and after
-# the D1 free write quota resets at midnight UTC the *previous* boundary,
-# so the day's writes (~31k history rows + changed prices only, well
-# under the 100k/day free limit) land in one quota window with headroom.
-# 23:30 UTC = 16:30 BC time (permanent Pacific UTC-7).
+# Schedule: 00:30 UTC daily = 17:30 BC time (permanent Pacific UTC-7),
+# moved 2026-12-22 from 23:30 UTC. After TCGCSV's ~20:00 UTC update and
+# just after the D1 free write quota resets at midnight UTC, so the
+# sync's writes (~31k history rows + changed prices, ~55k total) land
+# in a fresh quota window. The old 23:30 UTC slot shared a window with
+# the previous night's interim backup sync (~55k), so it cap-failed
+# partway every day and the backup had to complete it nightly.
 #
 # Required repository secrets (Settings -> Secrets and variables ->
 # Actions; values never in chat or in this repo):
@@ -24,7 +26,7 @@ name: Daily price sync
 
 on:
   schedule:
-    - cron: "30 23 * * *"
+    - cron: "30 0 * * *"
   workflow_dispatch:
     inputs:
       date:
